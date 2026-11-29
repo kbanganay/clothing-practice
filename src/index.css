@@ -128,3 +128,78 @@
     @apply font-sans;
     }
 }
+
+.result-showroom {
+  background-color: #242222;
+  background-image: linear-gradient(to bottom, rgb(0 0 0 / 78%), rgb(0 0 0 / 10%) 35%, rgb(0 0 0 / 12%) 58%, rgb(0 0 0 / 86%)), url('/result-store.jpg');
+  background-position: center;
+  background-size: cover;
+}
+.result-showroom [data-slot="clothing-rail-hero"] {
+  background: transparent;
+  color: white;
+}
+.result-showroom header, .result-showroom [aria-live="polite"] {
+  text-shadow: 0 1px 5px #111;
+}
+.result-showroom :is(header, [aria-live="polite"]) .text-muted-foreground { color: #f2f2f2; }
+@media (max-width: 640px) {
+  .result-showroom { background-position: 79% center; }
+}
+.collection-story {
+  color: #ffffff;
+  background: #171717;
+}
+.dark .collection-story { background: #202020; }
+
+.result-wordmark {
+  display: inline-block;
+  color: #fff;
+  font-family: 'Geist Variable', sans-serif;
+  font-weight: 820;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  transform: skewX(-9deg);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :where(button:enabled:not([data-garment]), a.rounded-full) {
+    transition: translate 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+  }
+  :where(button:enabled:not([data-garment]), a.rounded-full):hover {
+    translate: 0 -2px;
+    box-shadow: 0 3px 8px rgb(0 0 0 / 14%);
+  }
+  :where(button:enabled:not([data-garment]), a.rounded-full):active {
+    translate: 0 0;
+  }
+}
+.story-photo {
+  padding: clamp(1rem, 3vw, 2rem);
+  border-radius: 1rem;
+  color: #171717;
+  background: radial-gradient(ellipse at 45% 34%, #fafafa, #cccccc);
+}
+.story-photo img {
+  width: 100%;
+  height: clamp(13rem, 30vw, 24rem);
+  object-fit: contain;
+  filter: drop-shadow(0 12px 8px rgb(0 0 0 / 18%));
+}
+@keyframes collection-reveal {
+  from { opacity: 0.4; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .story-photo, .story-copy {
+      animation: collection-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+  }
+  .story-photo img { transition: transform 450ms ease; }
+  @media (hover: hover) {
+    .story-photo:hover img { transform: translateY(-4px) rotate(-2deg); }
+  }
+}
