@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>RESULT Track Star</title>
-  <rect width="64" height="64" rx="11" fill="#141414"/>
+  <style>@media (prefers-color-scheme: light) { g { fill: #141414; } }</style>
   <g fill="#fff" transform="translate(32 32) scale(1.06) translate(-32 -32)">
     <path d="M9 29C21 21 40 15 55 16C40 17 25 22 17 30C19 26 15 26 9 29Z"/>
     <path d="M3 46C15 29 39 18 61 19C38 21 20 32 12 46Z"/>

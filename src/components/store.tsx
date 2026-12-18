@@ -1,3 +1,5 @@
+import { useContext } from "react"
+import { Website } from "./website"
 import ShopLooks from "./shop-looks"
 import ProductZoom from "./product-zoom"
 import {PhotoEditor,photoSlots,type PhotoSlot} from "./product-photo"
@@ -47,7 +49,7 @@ function ProductGallery({item}:{item:{id:string;name:string;image?:string;backIm
   const images = {Front:item.image,Back:item.backImage,Side:item.sideImage,"On model":item.modelImage,"On model (back)":item.modelBackImage}
   const [slot,setSlot] = useState<PhotoSlot>("Front")
   return <div className="grid gap-3">
-    <div className="relative h-[58svh]">{images[slot] ? <ProductZoom key={slot}><ColorwayPhoto src={images[slot]} alt={item.name+" · "+slot} className="h-[58svh] w-full object-contain"/></ProductZoom> : <p className="min-h-28">No photo yet.</p>}</div>
+    <div className="relative h-[min(96vw,46svh)] sm:h-[58svh]">{images[slot] ? <ProductZoom key={slot}><ColorwayPhoto src={images[slot]} alt={item.name+" · "+slot} className="h-[min(96vw,46svh)] sm:h-[58svh] w-full object-contain"/></ProductZoom> : <p className="min-h-28">No photo yet.</p>}</div>
     <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Product photos">
       {photoSlots.filter(key => images[key]).map(key => <button key={key} type="button"
         aria-label={`Show ${key.toLowerCase()} photo`} title={key} aria-pressed={key === slot}
@@ -78,6 +80,7 @@ function readCart(key: string): Cart {
 export default function Store({ email, userId, signIn, navHost, mainLinks }: { email: string | null; userId: string | null; signIn: () => void; navHost: HTMLElement | null; mainLinks: HTMLElement | null }) {
   const [requestedPage, setPage] = useState(window.location.hash.slice(1))
   const [admin, setAdmin] = useState<boolean | null>(null)
+  const { site } = useContext(Website)
   const customer = Boolean(userId) && admin === false
   const personalPage = requestedPage === "checkout" || requestedPage === "cart" || ["profile", "cart-checkout"].includes(requestedPage)
   const page = userId && personalPage && !customer ? (admin ? "admin" : "collection") : requestedPage
@@ -114,9 +117,10 @@ export default function Store({ email, userId, signIn, navHost, mainLinks }: { e
     return [{ id: row.product_id, name: row.name, category: row.category,
       description: row.description ?? "", image: supabase.storage.from("product-images").getPublicUrl(row.image_path).data.publicUrl }]
   })).map(item=>{
-    const paths=inventory.find(row=>row.product_id===item.id)?.photo_paths
+    const row = inventory.find(row=>row.product_id===item.id)
+    const paths = row?.photo_paths
     const url=(slot:PhotoSlot)=>paths?.[slot] && supabase?.storage.from("product-images").getPublicUrl(paths[slot]!).data.publicUrl
-    return {...item,image:url("Front") || item.image,backImage:url("Back") || item.backImage,sideImage:url("Side") || item.sideImage,modelImage:url("On model") || item.modelImage || (item.id==="result-camo"?"/shorts/result-camo-lookbook.png":undefined),modelBackImage:url("On model (back)") || item.modelBackImage}
+    return {...item, name:row?.name ?? item.name, description:row?.description ?? item.description, image:url("Front") || item.image,backImage:url("Back") || item.backImage,sideImage:url("Side") || item.sideImage,modelImage:url("On model") || item.modelImage || (item.id==="result-camo"?"/shorts/result-camo-lookbook.png":undefined),modelBackImage:url("On model (back)") || item.modelBackImage}
   }), [inventory])
   const productName = (id: string) => catalog.find(item => item.id === id)?.name ?? retiredProducts.get(id) ?? id
   const products = useMemo(() => catalog.map(item => {
@@ -132,6 +136,12 @@ export default function Store({ email, userId, signIn, navHost, mainLinks }: { e
     const alternateColor = colors && products.find(other => other.id === colors[1].id)
     return { ...product, alternateColor }
   })
+  function rack(category: "Tops" | "Shorts", first: string) {
+    const pieces = listingProducts.filter(item => item.category === category)
+    const index = pieces.findIndex(item => item.id === first)
+    if (index > 0) pieces.unshift(...pieces.splice(index, 1))
+    return pieces
+  }
   const matches = listingProducts.filter(item => categories.includes(item.category) &&
     (item.name + " " + (item.alternateColor?.name ?? "") + " " + (item.category === "Tops" ? "shirts tops" : item.category === "Shorts" ? "bottoms" : "accessories headwear")).toLowerCase().includes(query.trim().toLowerCase()))
 
@@ -323,7 +333,7 @@ export default function Store({ email, userId, signIn, navHost, mainLinks }: { e
         </div>
       ) : (
         <>
-          <a href="#shop" className="home-collection-link link-hover">{admin ? "Collection" : "Shop the collection"}</a>
+          <a href="#shop" className="home-collection-link link-hover">{admin ? "Collection" : site.collection}</a>
           {admin && page !== "admin" && <a className="link-hover inline-flex items-center gap-1.5 rounded border border-white/30 px-2 py-1 text-xs" href="#admin"><LayoutDashboard size={15} aria-hidden="true"/>Admin dashboard</a>}
         </>
       )}
@@ -366,7 +376,7 @@ export default function Store({ email, userId, signIn, navHost, mainLinks }: { e
         form.reset()
         setMessage(name + " added to the shop.")
       })}
-      saveItem={(row, stock, regular, sale, chart) => void act(async () => {
+      saveItem={(row, stock, regular, sale, chart, copy) => void act(async () => {
         const pricing = productPricing(regular, sale)
         const bucket = supabase!.storage.from("product-images")
         let path: string | undefined
@@ -377,9 +387,11 @@ export default function Store({ email, userId, signIn, navHost, mainLinks }: { e
           const upload = await bucket.upload(path, chart)
           if (upload.error) throw upload.error
         }
-        let update = supabase!.from("product_prices").update({ ...(path ? {size_chart_path:path} : {}), ...(typeof stock === "number" ? {stock} : {size_stock:stock}), price:pricing.price,
+        let update = supabase!.from("product_prices").update({ ...copy, ...(path ? {size_chart_path:path} : {}), ...(typeof stock === "number" ? {stock} : {size_stock:stock}), price:pricing.price,
           ...(row.original_price !== undefined || sale !== null ? {original_price:pricing.original_price} : {}) })
           .eq("product_id", row.product_id).eq("price", row.price)
+        if (copy.name !== undefined) update = row.name == null ? update.is("name", null) : update.eq("name", row.name)
+        if (copy.description !== undefined) update = row.description == null ? update.is("description", null) : update.eq("description", row.description)
         if (row.original_price !== undefined) update = row.original_price === null ? update.is("original_price", null) : update.eq("original_price", row.original_price)
         if (path) update = row.size_chart_path ? update.eq("size_chart_path", row.size_chart_path) : update.is("size_chart_path", null)
         const guarded = row.size_stock ? update.eq("size_stock", JSON.stringify(row.size_stock)) : update.eq("stock", row.stock)
@@ -398,12 +410,12 @@ export default function Store({ email, userId, signIn, navHost, mainLinks }: { e
           setMessage("Customer account deleted.")
         })
       }} /> : !isStorePage ? <>
-        <ClothingRailHeroDemo items={listingProducts.filter(item => item.category === "Tops")} shorts={products.filter(item => item.category === "Shorts")}>
-          <ShopLooks products={products} cart={cart.quantities} admin={Boolean(admin)} customer={customer} quantity={quantity} signIn={signIn} />
+        <ClothingRailHeroDemo items={rack("Tops", site.firstTop)} shorts={rack("Shorts", site.firstBottom)}>
+          {site.looks.length > 0 && <ShopLooks products={products} cart={cart.quantities} admin={Boolean(admin)} customer={customer} quantity={quantity} signIn={signIn} />}
         </ClothingRailHeroDemo>
       </> :
-      <div key={isShop ? "collection" : page} className={isShop?"collection-film":""}>{isShop && <div className="collection-backdrop" aria-hidden="true"><video poster="/manila-street-life-poster.jpg" src="/manila-street-life.mp4" muted autoPlay={!matchMedia("(prefers-reduced-motion: reduce)").matches} playsInline loop /></div>}<section className={"mx-auto grid w-full gap-5 px-5 py-8 " + (isShop ? "max-w-7xl" : "shop-enter max-w-5xl")}>
-        <h1 className={"text-3xl font-semibold tracking-tight" + (isProduct && item ? " product-name" : "")}>{isProduct ? item?.name ?? "Item unavailable" : { shop: "Shop the collection", "shop-shirts": "Tops", "shop-shorts": "Bottoms", "shop-accessories": "Accessories", checkout: "Checkout", cart: "Your cart", profile: "Profile", "cart-checkout": "Checkout", admin: "Admin dashboard" }[page]}</h1>
+      <div key={isShop ? "collection" : page} className={isShop?"collection-film":""}>{isShop && <div className="collection-backdrop" aria-hidden="true">{site.shopPhoto ? <img src={site.shopPhoto} alt="" /> : <video poster="/manila-street-life-poster.jpg" src="/manila-street-life.mp4" muted autoPlay={!matchMedia("(prefers-reduced-motion: reduce)").matches} playsInline loop />}</div>}<section className={"mx-auto grid w-full grid-cols-1 gap-4 px-4 py-5 sm:gap-5 sm:px-5 sm:py-8 " + (isShop ? "max-w-7xl" : "shop-enter max-w-5xl")}>
+        <h1 className={"text-3xl font-semibold tracking-tight" + (isProduct && item ? " product-name" : "")}>{isProduct ? item?.name ?? "Item unavailable" : { shop: site.collection, "shop-shirts": "Tops", "shop-shorts": "Bottoms", "shop-accessories": "Accessories", checkout: "Checkout", cart: "Your cart", profile: "Profile", "cart-checkout": "Checkout", admin: "Admin dashboard" }[page]}</h1>
         {message && <p role="status" className="rounded-lg border px-4 py-3">{message}</p>}
         {loadError && <p role="alert">{loadError} <button className="link-hover" onClick={() => setRevision(n => n + 1)}>Retry</button></p>}
         {isShop && <nav aria-label="Shop categories" className="flex flex-wrap gap-2">
@@ -419,7 +431,7 @@ export default function Store({ email, userId, signIn, navHost, mainLinks }: { e
         {isShop && query && <p role="status">{matches.length} {matches.length === 1 ? "product" : "products"} found for “{query}”.</p>}
         {isShop && categories.filter(category => matches.some(item => item.category === category)).map(category => <section key={category} className="grid gap-4">
           {categories.length > 1 && <h2 className="text-2xl font-semibold">{category === "Shorts" ? "Bottoms" : category}</h2>}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{matches.filter(item => item.category === category).map(product =>
+          <div className="collection-grid grid grid-cols-2 gap-x-3 gap-y-5 sm:gap-4 lg:grid-cols-3">{matches.filter(item => item.category === category).map(product =>
             <CollectionItem key={product.id} product={product} accessory={product.category === "Accessories"} square={product.category !== "Tops"} />)}</div></section>)}
         {item && <article className="grid gap-8 md:grid-cols-2">
           <ProductGallery key={scrollPage} item={item}/>

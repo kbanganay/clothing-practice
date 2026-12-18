@@ -1,0 +1,59 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RESULT · Mobile preview</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:grid;grid-template-rows:auto 1fr;background:#101012;color:white;font:14px system-ui}
+header{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;padding:12px;border-bottom:1px solid #333}
+strong{font:bold italic 18px Arial;letter-spacing:-1px;color:#ffdf00}
+select,button{background:#242427;color:white;border:1px solid #454545;padding:8px;border-radius:7px;cursor:pointer}
+button:hover,select:hover{border-color:#ffdf00}
+output{color:#bbb;font:12px monospace}
+main{position:relative;overflow:hidden;min-height:0}
+iframe{position:absolute;left:50%;top:50%;border:0;box-shadow:0 0 0 2px #555,0 10px 48px #0009;background:#111;transform:translate(-50%,-50%) scale(var(--scale,1))}
+</style>
+</head>
+<body>
+<header>
+<strong>RESULT</strong>
+<select aria-label="Device size">
+<option value="375,667">iPhone SE</option>
+<option value="390,844" selected>iPhone 13 / 14</option>
+<option value="393,852">iPhone 15</option>
+<option value="430,932">iPhone 15 Pro Max</option>
+<option value="360,780">Galaxy S23</option>
+<option value="412,915">Pixel 7</option>
+<option value="768,1024">iPad</option>
+</select>
+<button type="button" aria-pressed="false">Rotate</button>
+<output></output>
+</header>
+<main><iframe src="/" title="RESULT local storefront" width="390" height="844"></iframe></main>
+<script type="module">
+const main = document.querySelector('main')
+const frame = document.querySelector('iframe')
+const device = document.querySelector('select')
+const rotate = document.querySelector('button')
+function fit() {
+  const size = device.value.split(',').map(Number)
+  if (rotate.ariaPressed === 'true') size.reverse()
+  const [width,height] = size
+  const scale = Math.max(.01,Math.min(1,(main.clientWidth-24)/width,(main.clientHeight-24)/height))
+  frame.width = width
+  frame.height = height
+  frame.style.setProperty('--scale',scale)
+  document.querySelector('output').textContent = width+' × '+height+' · '+Math.round(scale*100)+'%'
+}
+rotate.onclick = () => {
+  rotate.ariaPressed = String(rotate.ariaPressed !== 'true')
+  fit()
+}
+device.onchange = fit
+new ResizeObserver(fit).observe(main)
+fit()
+</script>
+</body>
+</html>

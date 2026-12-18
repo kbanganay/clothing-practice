@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { supabase } from "@/lib/supabase"
 import "flag-icons/css/flag-icons.min.css"
-import { ChevronDown, Phone } from "lucide-react"
+import { ChevronDown, Phone, Pencil, Trash2 } from "lucide-react"
 import { getCountries, getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js/min"
 
 const names = new Intl.DisplayNames(["en"], {type:"region"})
@@ -87,8 +87,23 @@ export default function DeliveryAddress({userId,children,locked=false}:{userId:s
       <button data-action="danger" type="button" disabled={saving} onClick={()=>{setEditing(false);setError("")}}>Cancel</button></div>
     </form> : saved ? <div className="address-transition address-return grid gap-4">
       <address className="not-italic leading-relaxed"><strong>{saved.first_name} {saved.last_name}</strong><br/>{saved.street}, {saved.barangay}<br/>{saved.postal_code} {saved.city}, {saved.region}<br/>{saved.country} · {saved.phone}</address>
-      <div className="flex flex-wrap items-center gap-4"><button disabled={locked || saving} className="rounded border px-3 py-2" onClick={()=>{setConfirmDelete(false);setEditing(true)}}>Edit address</button>
-      {!children && (confirmDelete ? <div className="address-transition flex flex-wrap items-center gap-3"><span>Delete this saved address?</span><button data-action="danger" disabled={saving} onClick={()=>void remove()}>Delete</button><button disabled={saving} onClick={()=>setConfirmDelete(false)}>Keep address</button></div> : <button data-action="danger" onClick={()=>setConfirmDelete(true)}>Delete address</button>)}</div>
+      {confirmDelete && !children ? (
+        <div className="address-transition grid gap-4 border-t border-white/10 pt-4" role="group" aria-label="Confirm address removal">
+          <div className="flex items-start gap-3">
+            <span className="rounded-full bg-red-400/10 p-2 text-red-300"><Trash2 size={18} aria-hidden /></span>
+            <div><h3 className="font-semibold">Delete saved address?</h3>
+              <p className="mt-1 text-sm text-neutral-400">You’ll need to enter an address at your next checkout.</p>
+            </div>
+          </div>
+          <div className="address-actions">
+            <button type="button" autoFocus disabled={saving} onClick={()=>setConfirmDelete(false)}>Keep address</button>
+            <button type="button" data-action="danger" disabled={saving || locked} onClick={()=>void remove()}>{saving ? "Deleting?" : "Delete"}</button>
+          </div>
+        </div>
+      ) : <div className="address-actions">
+        <button type="button" disabled={locked || saving} onClick={()=>setEditing(true)}><Pencil size={15} aria-hidden />Edit address</button>
+        {!children && <button type="button" data-action="danger" disabled={locked || saving} onClick={()=>setConfirmDelete(true)}><Trash2 size={15} aria-hidden />Delete</button>}
+      </div>}
       {children && <><fieldset className="rounded-lg border p-3"><legend className="px-1 text-sm">Payment method</legend><label className="flex items-center gap-3"><input type="radio" checked readOnly name="payment" /><span aria-hidden="true">💵</span> Cash on delivery</label></fieldset><div>{children}</div></>}
     </div> : !error && <button className="address-transition address-return justify-self-start rounded border px-3 py-2" onClick={()=>setEditing(true)}>Add address</button>}
   </section>

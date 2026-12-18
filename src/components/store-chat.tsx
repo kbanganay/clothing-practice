@@ -117,7 +117,7 @@ export function CustomerChat({ customerId, products }: { customerId: string; pro
   }
   return <>
     <button ref={launcher} aria-haspopup="dialog" type="button" onClick={() => {if (unread.get(customerId)) setMode("store"); setOpen(true); dialog.current?.showModal()}} className="customer-chat-launcher fixed z-40 inline-flex items-center gap-2 rounded-full border border-white/25 bg-neutral-900 px-4 py-2 text-sm text-white shadow-lg" style={{display:open?"none":undefined,bottom:"calc(12px + env(safe-area-inset-bottom))",right:"calc(12px + env(safe-area-inset-right))",height:46}}>
-      <MessageCircle size={17} />Message us <UnreadBadge count={unread.get(customerId) ?? 0}/>
+      <MessageCircle size={17} /><span className="max-sm:sr-only">Message us</span> <UnreadBadge count={unread.get(customerId) ?? 0}/>
     </button>
     <dialog ref={dialog} onCancel={e=>{e.preventDefault();void closeChat()}} onClose={() => {setOpen(false); setExpanded(false); requestAnimationFrame(()=>launcher.current?.focus({preventScroll:true}))}} data-expanded={expanded} aria-labelledby="support-title" className="support-panel rounded-2xl border p-4 text-white shadow-2xl sm:p-5">
       <header className="mb-4 flex items-center gap-2"><h2 id="support-title" className="mr-auto text-xl font-semibold">Message us</h2><button className="support-control" aria-label={expanded?"Restore chat size":"Maximize chat"} onClick={()=>setExpanded(!expanded)}>{expanded?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button><button className="support-control" aria-label="Minimize chat" onClick={()=>void closeChat()}><Minus size={18}/></button></header>

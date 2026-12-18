@@ -1,0 +1,61 @@
+{
+  "version": 2,
+  "skills": {
+    "21st-ai": {
+      "source": "21st-dev/skill",
+      "commit": "15c7436c41dc88c54094f1be93ce53bda456b114",
+      "sourceType": "github",
+      "skillPath": "skills/21st-ai/SKILL.md",
+      "computedHash": "2d90844c998c9886146456867e94745e2f8e7550e41f491f439bd45c2773442b"
+    },
+    "21st-cli-use": {
+      "source": "21st-dev/skill",
+      "commit": "15c7436c41dc88c54094f1be93ce53bda456b114",
+      "sourceType": "github",
+      "skillPath": "skills/21st-cli-use/SKILL.md",
+      "computedHash": "fb952c5b23baf451a9c761975749182e6c61aa536db2a6e16eb4d216b7f21785"
+    },
+    "21st-design-sync": {
+      "source": "21st-dev/skill",
+      "commit": "15c7436c41dc88c54094f1be93ce53bda456b114",
+      "sourceType": "github",
+      "skillPath": "skills/21st-design-sync/SKILL.md",
+      "computedHash": "772994f730253487a53347053a0a67a0ab88db333515497deec588e654add733"
+    },
+    "21st-registry": {
+      "source": "21st-dev/skill",
+      "commit": "15c7436c41dc88c54094f1be93ce53bda456b114",
+      "sourceType": "github",
+      "skillPath": "skills/21st-registry/SKILL.md",
+      "computedHash": "d9cb09e9e598fe7be7700b3e7c5fccadd67c3f36a1cdfdb75b819c4c12468010"
+    },
+    "21st-ui-build": {
+      "source": "21st-dev/skill",
+      "commit": "15c7436c41dc88c54094f1be93ce53bda456b114",
+      "sourceType": "github",
+      "skillPath": "skills/21st-ui-build/SKILL.md",
+      "computedHash": "7aa40652b310b802ab3aaa6db88bb445849c6cc40285a119c9ed1e121ffbba54"
+    },
+    "21st-ui-explore": {
+      "source": "21st-dev/skill",
+      "commit": "15c7436c41dc88c54094f1be93ce53bda456b114",
+      "sourceType": "github",
+      "skillPath": "skills/21st-ui-explore/SKILL.md",
+      "computedHash": "e7694b0a4adedd3a27c7b8cd9398ea73e8c983d0728251e568afe62e35babbc6"
+    },
+    "21st-ui-review": {
+      "source": "21st-dev/skill",
+      "commit": "15c7436c41dc88c54094f1be93ce53bda456b114",
+      "sourceType": "github",
+      "skillPath": "skills/21st-ui-review/SKILL.md",
+      "computedHash": "550350ee3e4f1e59299632e9a1a785839ec22077064a1e0e4774ab185815eda0"
+    },
+    "motionsites-web-builder": {
+      "source": "Motionsites-AI/claude-skill",
+      "commit": "a57e6d245ec4982fd804db5ac38711569bdfd094",
+      "sourceType": "github",
+      "skillPath": "plugins/motionsites-web-builder/skills/motionsites-web-builder/SKILL.md",
+      "computedHash": "92c8ab1f451c9a0815216b10b6209fab280cb3a5dd5bf132425983fa82c417f9"
+    }
+  }
+}

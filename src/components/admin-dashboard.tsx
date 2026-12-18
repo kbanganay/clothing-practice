@@ -1,3 +1,4 @@
+import WebsiteEditor from "./website-editor"
 import {ReplacePhoto,photoSlots,type PhotoSlot} from "./product-photo"
 import { BannerEditor } from "./store-banner"
 import { supabase } from "@/lib/supabase"
@@ -5,8 +6,9 @@ import StockLabel from "./stock-label"
 import { AdminInbox, UnreadBadge, useUnreadCounts } from "./store-chat"
 import { formatPeso } from "@/lib/money"
 import { isOneSize, sizeLabel, sizes, type SizeStock, type Size } from "@/lib/sizes"
-import { useState } from "react"
-import { ArrowLeft, Boxes, MessageCircle, ClipboardList, PackageOpen, Search, Users } from "lucide-react"
+import { Website } from "./website"
+import { useContext, useState } from "react"
+import { PanelsTopLeft, ArrowLeft, Boxes, MessageCircle, ClipboardList, PackageOpen, Search, Users } from "lucide-react"
 import type { RailGarment } from "./ui/product-rail-gallery"
 
 export type Inventory = { photo_paths?:Partial<Record<PhotoSlot,string>>; size_chart_path?: string | null; inventory_edited_at?: string | null; original_price?: number | null; product_id: string; price: number; stock: number; size_stock?: SizeStock; name?: string; category?: string; image_path?: string; description?: string }
@@ -15,11 +17,11 @@ export type OrderDecision = "completed" | "cancelled"
 export type Order = { shipping_address?: import("./delivery-address").Address | null; status?: "pending" | OrderDecision; resolved_at?: string | null; id: string; user_id: string | null; created_at: string; total: number; items: { product_id: string; size?: Size; quantity: number; price: number }[] }
 type Props = {
   resolveOrder: (order: Order, decision: OrderDecision) => void
-  products: RailGarment[]
+  products: (RailGarment & { category: string })[]
   createProduct: (form: HTMLFormElement) => void
   inventory: Inventory[]; customers: Customer[]; orders: Order[]; busy: boolean; loading: boolean
   message: string; error: string; retry: () => void
-  saveItem: (row: Inventory, stock: SizeStock | number, price: number, sale: number | null, chart: File | null) => void
+  saveItem: (row: Inventory, stock: SizeStock | number, price: number, sale: number | null, chart: File | null, copy: { name?: string; description?: string }) => void
   deleteCustomer: (person: Customer) => void
 }
 const sections = [
@@ -27,15 +29,17 @@ const sections = [
   { name: "Accounts", icon: Users },
   { name: "Messages", icon: MessageCircle },
   { name: "All purchases", icon: ClipboardList },
+  { name: "Website", icon: PanelsTopLeft },
 ] as const
 const field = "min-w-0 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-red-600"
 
 
 export default function AdminDashboard({ resolveOrder, products, createProduct, inventory, customers, orders, busy, loading, message, error, retry, saveItem, deleteCustomer }: Props) {
+  const { revision } = useContext(Website)
   const unread = useUnreadCounts()
   const unreadTotal = Array.from(unread.values()).reduce((sum, count) => sum + count, 0)
   const catalog = new Map(products.map(item => [item.id, item]))
-  const [section, setSection] = useState<"Inventory" | "Accounts" | "All purchases" | "Messages">("Inventory")
+  const [section, setSection] = useState<"Inventory" | "Accounts" | "All purchases" | "Messages" | "Website">("Inventory")
   const [query, setQuery] = useState("")
   const [outOnly, setOutOnly] = useState(false)
   const match = (text: string) => text.toLowerCase().includes(query.trim().toLowerCase())
@@ -80,9 +84,10 @@ export default function AdminDashboard({ resolveOrder, products, createProduct, 
         </nav>
         <div className="p-4 sm:p-6">
           {section !== "Inventory" && <button type="button" aria-label="Back to inventory" title="Back to inventory" className="page-back mb-3" onClick={() => { setSection("Inventory"); setQuery("") }}><ArrowLeft size={22} aria-hidden="true" /></button>}
+          <div hidden={section !== "Website"}><WebsiteEditor products={products}/></div>
           {section === "Messages" && <><h2 className="mb-3 text-2xl font-semibold">Messages</h2><AdminInbox unread={unread} customers={customers}/></>}
-          <div hidden={section === "Messages"} className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-2xl font-semibold tracking-tight">{section} <span className="text-base font-normal text-muted-foreground">{!loading && !error && section !== "Messages" && counts[section]}</span></h2>
+          <div hidden={section === "Messages" || section === "Website"} className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-2xl font-semibold tracking-tight">{section} <span className="text-base font-normal text-muted-foreground">{!loading && !error && section !== "Messages" && section !== "Website" && counts[section]}</span></h2>
             <div className="flex max-w-full flex-wrap items-center gap-3">
               {section === "Inventory" && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={outOnly} onChange={event => setOutOnly(event.target.checked)} className="accent-[#ffdf00]" />Out of stock only</label>}
               <label className="relative block w-full sm:w-48"><Search size={16} aria-hidden="true" className="absolute left-3 top-3 text-muted-foreground" />
@@ -108,15 +113,20 @@ export default function AdminDashboard({ resolveOrder, products, createProduct, 
           {message && <p role="status" className="mb-3 rounded-lg border bg-muted px-3 py-2 text-sm">{message}</p>}
           {error && <p role="alert" className="mb-3 text-sm text-destructive">{error} <button onClick={retry} className="link-hover">Retry</button></p>}
           {loading && <p role="status" className="py-4 text-sm text-muted-foreground">Loading store data…</p>}
-          {section !== "Messages" && empty && !loading && !error && <div className="grid justify-items-center gap-2 rounded-lg border border-dashed py-8 text-muted-foreground"><PackageOpen aria-hidden="true" /><p>No {section === "Inventory" ? "products" : (section === "All purchases" ? "purchases" : section.toLowerCase())} {query || (section === "Inventory" && outOnly) ? "match your filters." : "yet."}</p></div>}
+          {section !== "Messages" && section !== "Website" && empty && !loading && !error && <div className="grid justify-items-center gap-2 rounded-lg border border-dashed py-8 text-muted-foreground"><PackageOpen aria-hidden="true" /><p>No {section === "Inventory" ? "products" : (section === "All purchases" ? "purchases" : section.toLowerCase())} {query || (section === "Inventory" && outOnly) ? "match your filters." : "yet."}</p></div>}
           <div className="divide-y">
             {section === "Inventory" && stockRows.map(row => {
               const item = catalog.get(row.product_id)
-              return <form key={row.product_id + ":" + JSON.stringify(row.size_stock ?? row.stock) + ":" + row.price + ":" + row.original_price + ":" + row.size_chart_path} onSubmit={event => {
+              return <form key={row.product_id + ":" + JSON.stringify(row.size_stock ?? row.stock) + ":" + row.price + ":" + row.original_price + ":" + row.size_chart_path + ":" + row.name + ":" + row.description} onSubmit={event => {
                 event.preventDefault()
                 const fields = new FormData(event.currentTarget)
                 const chart = fields.get("chart")
-                saveItem(row, !row.size_stock ? Number(fields.get("stock")) : Object.fromEntries(sizes.map(size => [size, Number(fields.get(size))])) as SizeStock, Number(fields.get("price")), fields.get("sale") ? Number(fields.get("sale")) : null, chart instanceof File && chart.name ? chart : null)
+                const name = String(fields.get("productName") ?? "").trim()
+                const description = String(fields.get("productDescription") ?? "").trim()
+                saveItem(row, !row.size_stock ? Number(fields.get("stock")) : Object.fromEntries(sizes.map(size => [size, Number(fields.get(size))])) as SizeStock, Number(fields.get("price")), fields.get("sale") ? Number(fields.get("sale")) : null, chart instanceof File && chart.name ? chart : null, {
+                  ...(name && name !== item?.name ? {name} : {}),
+                  ...(fields.has("productDescription") && item && description !== (item.description ?? "") ? {description} : {}),
+                })
               }} className="grid grid-cols-2 items-end gap-x-3 gap-y-4 py-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(12rem,1fr)_7rem_7rem_auto]">
                 <div className="col-span-2 flex min-w-0 items-center gap-3 self-center sm:col-span-1">
                   <div className="relative grid size-16 shrink-0 place-items-center rounded-lg bg-[#eeeeee]">
@@ -141,6 +151,15 @@ export default function AdminDashboard({ resolveOrder, products, createProduct, 
                   </details>
                 </div>
                 <button disabled={busy} aria-label={"Save " + (item?.name ?? row.product_id)} className="col-span-2 self-end lg:col-start-5 lg:row-start-1 rounded-lg bg-[#bc102b] px-4 py-2 text-sm font-medium text-white hover:bg-[#980b21] disabled:opacity-50 sm:col-span-1">Save</button>
+              {item && <details className="col-span-full">
+                  <summary className="cursor-pointer text-sm font-semibold">Edit name and description</summary>
+                  {revision === null && <p className="mt-2 text-sm text-yellow-200">Waiting for website editor setup in Supabase.</p>}
+                  <fieldset disabled={revision === null} className="mt-3 grid gap-3">
+                    <label>Product name<input className={field} name="productName" required pattern=".*\S.*" maxLength={120} defaultValue={item.name}/></label>
+                    <label>Description<textarea className={field} rows={3} name="productDescription" maxLength={2000} defaultValue={item.description ?? ""}/></label>
+                    <button disabled={busy} className="justify-self-start rounded-full bg-yellow-300 px-4 py-2 text-sm font-semibold text-black">Save product</button>
+                  </fieldset>
+                </details>}
               </form>
             })}
             {section === "Accounts" && accountRows.map(person => <div key={person.id} className="flex flex-wrap items-center justify-between gap-3 py-4">

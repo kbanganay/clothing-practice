@@ -1,19 +1,9 @@
-import { camoSprintId } from "./demo"
+import { useContext } from "react"
+import { Website } from "./website"
 import { useLayoutEffect, useRef, useState } from "react"
 import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, ShoppingBag } from "lucide-react"
 import { isOneSize, sizes, type Size, type SizeStock } from "@/lib/sizes"
 import Price from "./price"
-
-const looks = [
-  { photo: "/plaid-white-model.png", ids: ["stack-check-white", "result-camo"] },
-  { photo: "/result-puffer-red-model.jpg", ids: ["result-puffer-red", "result-skull-cap-black"] },
-  { photo: "/result-shell-lookbook.png", ids: ["result-shell-jacket", "result-shell-pants"] },
-  { photo: "/shorts/stone-double-knee-model.png", ids: ["stop-copying-tee", "stone-double-knee"] },
-  { photo: "/camo-sprint-model.png", ids: [camoSprintId, "track-fleece-shorts"] },
-  { photo: "/runner-tee-model.png", ids: ["track-star-runner-tee", "stone-double-knee"] },
-  { photo: "/plaid-black-model.png", ids: ["stack-check-black", "result-camo"] },
-  { photo: "/shorts/track-fleece-model-back.png", ids: ["track-star-runner-tee", "track-fleece-shorts"] },
-]
 
 type Product = {
   id: string
@@ -69,6 +59,7 @@ function LookItem({ item, cart, admin, customer, signIn, quantity }: Omit<Props,
 }
 
 export default function ShopLooks({ products, ...actions }: Props) {
+  const { site: { looks, lookLabel } } = useContext(Website)
   const strip = useRef<HTMLDivElement>(null)
   const [edges, setEdges] = useState({ left: false, right: true })
   useLayoutEffect(() => {
@@ -86,7 +77,7 @@ export default function ShopLooks({ products, ...actions }: Props) {
       resize.disconnect()
       node.removeEventListener("scroll", update)
     }
-  }, [])
+  }, [looks])
   function slide(direction: number) {
     const node = strip.current!
     const tile = node.firstElementChild
@@ -104,7 +95,7 @@ export default function ShopLooks({ products, ...actions }: Props) {
       className="look-tile w-1/2 shrink-0 snap-start md:w-1/4 group relative isolate grid aspect-[3/4] place-items-center overflow-hidden"
       onClick={() => { setLook(entry); dialog.current?.showModal() }}>
       <img src={entry.photo} loading="lazy" alt="" className="absolute inset-0 -z-10 size-full object-cover motion-safe:transition-[filter] motion-safe:duration-500 ease-in-out group-hover:brightness-50 group-focus-visible:brightness-50"/>
-      <span className="look-label rounded-lg border border-white/60 bg-black/45 px-3 py-2 text-sm font-medium text-white opacity-0 motion-safe:transition-opacity motion-safe:duration-500 ease-in-out group-hover:opacity-100 group-focus-visible:opacity-100 sm:px-5 sm:py-3">Shop the look</span>
+      <span className="look-label rounded-lg border border-white/60 bg-black/45 px-3 py-2 text-sm font-medium text-white opacity-0 motion-safe:transition-opacity motion-safe:duration-500 ease-in-out group-hover:opacity-100 group-focus-visible:opacity-100 sm:px-5 sm:py-3">{lookLabel}</span>
     </button>)}
     </div>
     {edges.left && <button type="button" className={arrow + " left-3"} aria-label="Previous look" onClick={() => slide(-1)}><ChevronLeft /></button>}

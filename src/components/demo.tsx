@@ -1,6 +1,8 @@
+import { useContext, type CSSProperties } from "react"
+import { Website, camoSprintId } from "./website"
 import ChromeLogo from "./chrome-logo"
 import { formatPeso } from "@/lib/money"
-"use client";
+
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
@@ -32,7 +34,7 @@ function hoodedPuffer(color: "Black" | "Red"): RailGarment {
   }
 }
 
-export const camoSprintId = "3bda22bf-4339-46aa-8237-5a1e9308df57"
+export { camoSprintId } from "./website"
 
 export const RAIL_DEMO_ITEMS: RailGarment[] = [
   {
@@ -224,6 +226,8 @@ export default function ClothingRailHeroDemo({ children, autoplay = true, items 
       racks.forEach(rack => rack.classList.remove("rack-offscreen"))
     }
   }, [])
+  const { site } = useContext(Website)
+  const backdrop = (photo: string) => photo ? { "--store-photo": 'url("' + photo + '")' } as CSSProperties : undefined
   const [shirtHeight, setShirtHeight] = useState(300);
   useLayoutEffect(() => {
     const hero = showroom.current;
@@ -251,43 +255,43 @@ export default function ClothingRailHeroDemo({ children, autoplay = true, items 
   return (
     <>
       <div ref={showroom}>
-      <div className="result-showroom flex min-h-[80svh] items-center">
+      <div style={backdrop(site.topsPhoto)} className="result-showroom flex min-h-[80svh] items-center">
       <ClothingRailHero
         id="collection"
         items={items}
         onGarmentHeightChange={setShirtHeight}
         hanger="none"
-        eyebrow="New season · Ten pieces on the rail"
-        heading="A clothing rail you can handle, right on the page."
-        caption="Brush along the rail, slide a hanger, lift a piece to see the back."
-        autoplay={autoplay && items.length <= 8}
+        eyebrow={site.eyebrow}
+        heading={site.heading}
+        caption={site.caption}
+        autoplay={site.autoplay && autoplay && items.length <= 8}
         action={
           <a href="#shop-shirts" className="rack-shop-button">
-            Shop tops <ArrowUpRight size={16} aria-hidden="true" />
+            {site.topsButton} <ArrowUpRight size={16} aria-hidden="true" />
           </a>
         }
       />
       </div>
       {children}
-      <div className="result-showroom shorts-showroom">
+      <div style={backdrop(site.bottomsPhoto)} className="result-showroom shorts-showroom">
       <ClothingRailHero
         id="shorts-rack"
         items={shorts}
         hanger="none"
-        heading="Bottoms"
-        caption="Pick a pair from the rail to see the details."
+        heading={site.bottoms}
+        caption={site.bottomsCaption}
         garmentHeight={Math.round(shirtHeight * 0.8)}
-        autoplay={autoplay && shorts.length <= 8}
-        action={<a href="#shop-shorts" className="rack-shop-button">Shop bottoms <ArrowUpRight size={16} aria-hidden="true" /></a>}
+        autoplay={site.autoplay && autoplay && shorts.length <= 8}
+        action={<a href="#shop-shorts" className="rack-shop-button">{site.bottomsButton} <ArrowUpRight size={16} aria-hidden="true" /></a>}
       />
       </div>
       <section aria-labelledby="collection-story" className="collection-story">
-        <video className="story-film" aria-hidden="true" src="/nyc-crosswalk.mp4" muted playsInline loop preload="metadata" autoPlay={!window.matchMedia("(prefers-reduced-motion: reduce)").matches} />
+        {site.storyPhoto ? <img className="story-film" src={site.storyPhoto} alt="" /> : <video className="story-film" aria-hidden="true" src="/nyc-crosswalk.mp4" muted playsInline loop preload="metadata" autoPlay={!window.matchMedia("(prefers-reduced-motion: reduce)").matches} />}
         <div className="mx-auto grid max-w-6xl items-center gap-8 px-6 py-[5.5rem] sm:grid-cols-2 sm:px-10 md:py-[8.5rem]">
           <div className="story-emblem justify-self-center"><ChromeLogo /></div>
           <div className="story-copy">
-            <h2 id="collection-story" className="result-wordmark text-5xl sm:text-6xl">RESULT</h2>
-            <p className="mt-6 max-w-md text-base leading-relaxed sm:text-lg">We called it <span className="result-wordmark">RESULT</span> because the final look comes from you. A faded tee, wide-cut cargos, a flash of yellow across the camo. Every piece has a detail you can build a fit around. Wear it loose for a late skate or button it up for a night out. Same clothes, your signature.</p>
+            <h2 id="collection-story" className="result-wordmark text-5xl sm:text-6xl">{site.storyTitle}</h2>
+            <p className="mt-6 max-w-md text-base leading-relaxed sm:text-lg">{site.story.split(/(\bRESULT\b)/).map((part,i)=>i%2 ? <span key={i} className="result-wordmark">{part}</span> : part)}</p>
           </div>
         </div>
       </section>

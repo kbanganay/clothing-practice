@@ -72,7 +72,7 @@ const RAIL_R = 4.6;
 const REST = -70;
 const GAP = 0.024;
 const MAX_H = 4560;
-const RACK_CAPACITY = 8;
+const rackCapacity = (width: number) => width < 540 ? 3 : width < 900 ? 5 : 8;
 const DEFAULT_LABELS: ClothingRailHeroLabels = { front: "Front", back: "Back", close: "Close", show: "Show" };
 
 type Tone = { d: string; t: number };
@@ -570,7 +570,6 @@ export function ClothingRailHero({
   const pendingOpen = React.useRef(-1);
   const pointer = React.useRef({ id: -1, index: -1, x: 0, y: 0, t: 0, moved: false, kind: "", swipe: 0, lastX: 0, lastT: 0, v: 0 });
   const sideWidths = React.useMemo(() => items.map((item) => (item.image ? (item.sideImage ? 0.3 : 0.4) : SIDE[item.kind ?? "tee"].width)), [items]);
-  const [windowStart, setWindowStart] = React.useState(0);
   const live = React.useRef({ active: null as number | null, size, reduced, count, openIndex: null as number | null, carouselIndex: 0, sideWidths });
   live.current = { ...live.current, active, size, reduced, count, openIndex, sideWidths };
 
@@ -591,12 +590,13 @@ export function ClothingRailHero({
     if (!stage) return;
     const measure = (width: number) => {
       // Size against a full rail so removing products leaves space instead of enlarging the photos.
-      const widths = [...live.current.sideWidths].sort((a,b) => b-a).slice(0, RACK_CAPACITY);
-      while (widths.length < RACK_CAPACITY) widths.push(0.3);
+      const capacity = rackCapacity(width);
+      const widths = [...live.current.sideWidths].sort((a,b) => b-a).slice(0, capacity);
+      while (widths.length < capacity) widths.push(0.3);
       widths.sort((a,b) => b-a);
       const rest = widths.slice(0, -1).reduce((sum, w) => sum + footprint(1, REST, w), 0);
-      const fit = Math.max(1, width - 24) / (rest + footprint(1, 0) + RACK_CAPACITY * GAP);
-      const carousel = count > RACK_CAPACITY;
+      const fit = Math.max(1, width - 24) / (rest + footprint(1, 0) + capacity * GAP);
+      const carousel = count > capacity;
       const h = Math.min(garmentHeight ?? MAX_H, fit);
       onGarmentHeightChange?.(Math.round(h));
       setSize((old) => (Math.abs(old.width - width) < 0.5 && old.carousel === carousel && Math.abs(old.h - h) < 0.5 ? old : { width, h: Math.round(h), carousel }));
@@ -609,8 +609,9 @@ export function ClothingRailHero({
 
   const targets = React.useCallback((h: number, width: number, carousel: boolean, front: number | null) => {
     const feet = items.map((_, i) => footprint(h, i === front ? 0 : REST, sideWidths[i]) + h * GAP);
-    const start = carousel ? clamp(windowStart, 0, feet.length - RACK_CAPACITY) : 0;
-    const end = Math.min(start + RACK_CAPACITY, feet.length);
+    const capacity = rackCapacity(width);
+    const start = carousel ? clamp((front ?? 0) - Math.floor(capacity / 2), 0, feet.length - capacity) : 0;
+    const end = Math.min(start + capacity, feet.length);
     const groupWidth = feet.slice(start, end).reduce((sum, f) => sum + f, 0);
     let cursor = (width - groupWidth) / 2;
     const xs = new Array<number>(feet.length);
@@ -630,7 +631,7 @@ export function ClothingRailHero({
       cursor -= feet[i];
     }
     return xs;
-  }, [items, sideWidths, windowStart]);
+  }, [items, sideWidths]);
 
   const paint = React.useCallback((i: number) => {
     const s = sim.current;
@@ -919,11 +920,9 @@ export function ClothingRailHero({
       const current = live.current.active ?? live.current.carouselIndex;
       const step = !cancelled && (Math.abs(dx) > 40 || Math.abs(p.v) > 0.45) ? (dx < 0 ? 1 : -1) : 0;
       pointer.current.swipe = 0;
-      const nextStart = clamp(windowStart + step, 0, live.current.count - RACK_CAPACITY);
-      const next = clamp(current + nextStart - windowStart, nextStart, nextStart + RACK_CAPACITY - 1);
-      setWindowStart(nextStart);
+      const next = clamp(current + step, 0, live.current.count - 1);
       choose(next);
-      if (nextStart === windowStart) {
+      if (next === current) {
         s.tx = targets(live.current.size.h, live.current.size.width, true, next);
         kick();
       }
@@ -933,7 +932,7 @@ export function ClothingRailHero({
     if (cancelled || p.moved || p.index < 0) return;
     stop();
     const touch = p.kind !== "mouse";
-    if (touch && live.current.active !== p.index) choose(p.index);
+    if (touch && (live.current.active ?? (live.current.size.carousel ? live.current.carouselIndex : null)) !== p.index) choose(p.index);
     else pendingOpen.current = p.index;
   };
 
@@ -944,13 +943,12 @@ export function ClothingRailHero({
     stop();
     const from = active ?? focusIndex;
     const next = event.key === "Home" ? 0 : event.key === "End" ? count - 1 : clamp(from + (event.key === "ArrowRight" ? 1 : -1), 0, count - 1);
-    if (size.carousel) setWindowStart(clamp(windowStart, Math.max(0, next - RACK_CAPACITY + 1), Math.min(next, count - RACK_CAPACITY)));
     setFocusIndex(next);
     choose(next);
     slots.current[next]?.focus({ preventScroll: true });
   };
 
-  const current = active === null ? null : items[active];
+  const current = items[active ?? carouselIndex ?? -1];
   const h = size.h;
   const boxW = h * ASPECT;
   const railY = Math.round(h * 0.07) + 10;
@@ -1004,7 +1002,7 @@ export function ClothingRailHero({
           const kind = item.kind ?? "tee";
           const color = item.color ?? "var(--color-muted-foreground)";
           const trim = item.trim ?? mix(color, -0.12);
-          const turned = active === i;
+          const turned = (active ?? carouselIndex) === i;
           const mask = item.image ? `url("${item.image}")` : silhouetteMask(kind, "front");
           const photoBox = hanger === "none" ? "inset-0" : "inset-x-0 bottom-0 top-[8%]";
           return (
@@ -1050,7 +1048,7 @@ export function ClothingRailHero({
                   ))}
                 </span>
                 {item.tag && (
-                  <span ref={(node) => { tags.current[i] = node; }} aria-hidden="true" className="pointer-events-none absolute left-1/2 origin-top" style={{ top: (32 / VB_H) * h, transform: "rotate(-12deg)" }}>
+                  <span ref={(node) => { tags.current[i] = node; }} aria-hidden="true" className="rack-tag pointer-events-none absolute left-1/2 origin-top" style={{ top: (32 / VB_H) * h, transform: "rotate(-12deg)" }}>
                     <span className="block h-[14px] w-px translate-x-[3px] bg-foreground/35" />
                     <span className="block -translate-x-1/2 translate-x-[3px] whitespace-nowrap rounded-[3px] border border-[#b98d16] bg-[#ffdf00] px-1.5 pb-1 pt-2 text-[9px] font-bold leading-none tracking-wide text-[#941427] shadow-[0_2px_6px_color-mix(in_oklab,var(--color-foreground)_18%,transparent)]">
                       <span className="absolute left-1/2 top-[3px] size-[3px] -translate-x-1/2 rounded-full bg-foreground/30" />
@@ -1065,9 +1063,9 @@ export function ClothingRailHero({
       </div>
 
       {size.carousel && count > 1 && (
-        <div className="relative z-10 mt-1 flex justify-center gap-1.5" role="group" aria-label={labels.show}>
+        <div className="rack-picker relative z-10 flex justify-center" role="group" aria-label={labels.show}>
           {items.map((item, i) => (
-            <button key={item.id} type="button" aria-label={`${labels.show} ${item.name}`} aria-current={carouselIndex === i} onClick={() => { stop(); setWindowStart(clamp(i, 0, count - RACK_CAPACITY)); choose(i); }} className={`h-1.5 rounded-full outline-none transition-[width,background-color] duration-300 focus-visible:ring-2 focus-visible:ring-ring ${carouselIndex === i ? "w-6 bg-foreground" : "w-1.5 bg-foreground/25 hover:bg-foreground/45"}`} />
+            <button key={item.id} type="button" aria-label={`${labels.show} ${item.name}`} aria-current={carouselIndex === i} onClick={() => { stop(); choose(i); }} className="grid size-9 place-items-center rounded-full"><span className={carouselIndex === i ? "h-1.5 w-6 rounded-full bg-yellow-300" : "size-1.5 rounded-full bg-white/60"} /></button>
           ))}
         </div>
       )}
@@ -1103,7 +1101,6 @@ export function ClothingRailHero({
           onLift={liftDetail}
           onStep={direction => {
             const next = (openIndex + direction + count) % count;
-            setWindowStart(start => clamp(start, Math.max(0, next - RACK_CAPACITY + 1), Math.min(next, Math.max(0, count - RACK_CAPACITY))));
             open(next, direction);
           }}
           onClose={() => { const index = openIndex; returnFocus.current = index; close(); impulse(index, (index % 2 ? 1 : -1) * 44); }}
@@ -1306,7 +1303,7 @@ function Detail({ uid, item: original, index, total, hanger, labels, reduced, so
       </button>
       {total > 1 && ([-1, 1] as const).map(direction => <button
         key={direction} type="button" aria-label={direction < 0 ? "Previous item" : "Next item"}
-        className={`fixed top-1/2 z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-white/30 bg-black/75 text-white focus-visible:outline-2 focus-visible:outline-yellow-400 ${direction < 0 ? "left-1 sm:left-4" : "right-1 sm:right-4"}`}
+        className={`absolute top-[min(49vw,40svh)] md:fixed md:top-1/2 z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-white/30 bg-black/75 text-white focus-visible:outline-2 focus-visible:outline-yellow-400 ${direction < 0 ? "left-1 sm:left-4" : "right-1 sm:right-4"}`}
         disabled={!readyToStep || !shown}
         onClick={() => step(direction)}>
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={direction < 0 ? "m15 5-7 7 7 7" : "m9 5 7 7-7 7"} /></svg>

@@ -1,3 +1,4 @@
+import { Website, useWebsite } from "./components/website"
 import { AnnouncementBanner } from "./components/store-banner"
 import song from "./assets/37a9a002-120f-4e23-b684-e89cf274b81a.m4v?url"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
@@ -61,6 +62,25 @@ export default function App() {
     return () => data.subscription.unsubscribe()
   }, [])
 
+  const [invalidField, setInvalidField] = useState<"email" | "password" | "both" | null>(null)
+  function stopShake(form: HTMLFormElement) {
+    form.getAnimations({ subtree: true }).filter(animation => animation.id === "field-shake").forEach(animation => animation.cancel())
+  }
+  function fieldError(form: HTMLFormElement, field: "email" | "password" | "both", message: string) {
+    stopShake(form)
+    setInvalidField(field)
+    setError(message)
+    setNotice("")
+    const inputs = form.querySelectorAll<HTMLInputElement>(field === "both" ? "input" : 'input[name="' + field + '"]')
+    if (field !== "both") inputs[0]?.focus()
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    inputs.forEach(input => {
+      const bar = input.closest(".auth-field")
+      bar?.animate([0,-5,4,-3,2,0].map(x => ({transform: "translateX(" + x + "px)"})),
+        { id: "field-shake", duration: 310, easing: "ease-out" })
+    })
+  }
+
   async function submitAccount(action: "login" | "register" | "logout" | "resend", form?: HTMLFormElement) {
     if (!supabase) return
     setBusy(true)
@@ -105,6 +125,9 @@ export default function App() {
         return
       }
       if (error) {
+        if (error.code === "invalid_credentials") return fieldError(form, "both", "Check your email and password and try again.")
+        if (error.code === "weak_password") return fieldError(form, "password", error.message)
+        if (error.code === "email_address_invalid") return fieldError(form, "email", error.message)
         if (error.code === "email_not_confirmed") setPendingEmail(credentials.email)
         setError(error.code === "email_not_confirmed"
           ? "Verify your email to sign in. Open the confirmation link in your inbox or spam folder."
@@ -120,6 +143,7 @@ export default function App() {
   }
 
   const [canScroll, setCanScroll] = useState(false)
+  const website = useWebsite()
   const footer = useRef<HTMLElement>(null)
   const player = useRef<HTMLAudioElement>(null)
   const [playing, setPlaying] = useState(false)
@@ -141,6 +165,7 @@ export default function App() {
     return () => { observer.disconnect(); window.removeEventListener("resize", measure) }
   }, [])
   return (
+    <Website.Provider value={website}>
     <div id="top" className="flex min-h-svh flex-col">
       <AnnouncementBanner />
       <header data-at-top={atTop} className="store-header sticky top-0 z-40">
@@ -204,7 +229,7 @@ export default function App() {
       </dialog>
       <dialog ref={loginDialog} aria-labelledby="login-title"
         onCancel={event => { if (busy) event.preventDefault() }}
-        onClose={() => { loginDialog.current?.querySelector("form")?.reset(); setVisible(false); setPendingEmail("") }}
+        onClose={() => { setInvalidField(null); loginDialog.current?.querySelector("form")?.reset(); setVisible(false); setPendingEmail("") }}
         className="fixed inset-0 m-auto max-h-[90svh] w-[min(46rem,92vw)] overflow-y-auto rounded-2xl border bg-card p-0 text-card-foreground shadow-2xl backdrop:bg-black/55 backdrop:backdrop-blur-sm">
         <div className="relative grid sm:grid-cols-[0.85fr_1.15fr]">
           <div className="flex min-h-36 items-center justify-center bg-[#e5e5e5] p-5 text-[#171717] dark:bg-[#151515] dark:text-[#ffffff] sm:min-h-96">
@@ -216,20 +241,28 @@ export default function App() {
           </button>
           <div className="flex flex-col justify-center px-6 py-8 sm:px-9 sm:py-14">
             <h2 id="login-title" className="text-4xl font-semibold tracking-tight">{register ? "Create account" : "Sign in"}</h2>
-            <form className="mt-7 grid gap-5" onSubmit={event => {
+            <form noValidate className="mt-7 grid gap-5" onInput={event => { stopShake(event.currentTarget); setInvalidField(null); setError("") }} onSubmit={event => {
               event.preventDefault()
+              const form = event.currentTarget
+              const email = form.elements.namedItem("email") as HTMLInputElement
+              const password = form.elements.namedItem("password") as HTMLInputElement
+              if (!email.value.trim()) return fieldError(form, "email", "Enter your email address.")
+              if (!email.validity.valid) return fieldError(form, "email", "Enter a valid email address.")
+              if (!password.value) return fieldError(form, "password", "Enter your password.")
+              if (register && password.value.length < 8) return fieldError(form, "password", "Use at least 8 characters.")
+              setInvalidField(null)
               void submitAccount(register ? "register" : "login", event.currentTarget)
             }}>
               <label className="grid gap-2 text-sm font-medium">Email address
-                <span className="flex items-center gap-3 rounded-lg border bg-muted/50 px-3">
+                <span className="auth-field flex items-center gap-3 rounded-lg border bg-muted/50 px-3">
                   <Mail aria-hidden="true" size={17} className="text-muted-foreground" />
-                  <input type="email" name="email" autoComplete="username" required maxLength={254} placeholder="you@example.com" onChange={() => { setPendingEmail(""); setError(""); setNotice("") }} className="min-w-0 flex-1 bg-transparent py-3 font-normal" />
+                  <input type="email" name="email" aria-invalid={invalidField === "email" || invalidField === "both"} aria-errormessage="auth-error" autoComplete="username" required maxLength={254} placeholder="you@example.com" onChange={() => { setPendingEmail(""); setError(""); setNotice("") }} className="min-w-0 flex-1 bg-transparent py-3 font-normal" />
                 </span>
               </label>
               <div className="grid gap-2 text-sm font-medium">
                 <label htmlFor="account-password">Password</label>
-                <div className="flex items-center rounded-lg border bg-muted/50 pl-3">
-                  <input id="account-password" name="password" type={visible ? "text" : "password"}
+                <div className="auth-field flex items-center rounded-lg border bg-muted/50 pl-3">
+                  <input id="account-password" name="password" aria-invalid={invalidField === "password" || invalidField === "both"} aria-errormessage="auth-error" type={visible ? "text" : "password"}
                     autoComplete={register ? "new-password" : "current-password"} required minLength={register ? 8 : 1} maxLength={128}
                     aria-describedby={register ? "password-hint" : undefined}
                     className="min-w-0 flex-1 bg-transparent py-3 font-normal" />
@@ -239,13 +272,13 @@ export default function App() {
                 </div>
                 {register && <p id="password-hint" className="font-normal text-muted-foreground">Use at least 8 characters.</p>}
               </div>
-              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+              {error && <p id="auth-error" role="alert" className="text-sm text-[#ff8585]">{error}</p>}
               {pendingEmail && <button type="button" disabled={busy} onClick={() => void submitAccount("resend")} className="home-collection-link justify-self-start text-sm underline underline-offset-4">Resend confirmation email</button>}
               {notice && <p role="status" className="text-sm">{notice}</p>}
               {!supabase && <p role="status" className="text-sm text-muted-foreground">Sign-in will be available once the Supabase project is connected.</p>}
               <button type="submit" disabled={busy || !supabase} className="min-h-12 cursor-pointer rounded-full bg-neutral-800 px-5 font-semibold text-primary-foreground hover:bg-neutral-700 disabled:opacity-60">{busy ? "Please wait…" : register ? "Create account" : "Sign in"}</button>
             </form>
-            <button type="button" disabled={busy} onClick={() => { setRegister(!register); setVisible(false); setError(""); setNotice(""); setPendingEmail("") }}
+            <button type="button" disabled={busy} onClick={() => { setInvalidField(null); setRegister(!register); setVisible(false); setError(""); setNotice(""); setPendingEmail("") }}
               className="mt-4 self-center rounded px-2 py-1 text-sm underline underline-offset-4">
               {register ? "Already registered? Sign in" : "Create an account"}
             </button>
@@ -284,5 +317,6 @@ export default function App() {
         <audio ref={player} src={song} preload="none" onPlay={() => {setMusicError(""); setPlaying(true)}} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
       </footer>
     </div>
+    </Website.Provider>
   )
 }
