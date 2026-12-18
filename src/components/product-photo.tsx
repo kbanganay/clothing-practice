@@ -1,3 +1,4 @@
+import { shake } from "@/lib/form-feedback"
 import { createContext, useContext, useState } from "react"
 
 import { Camera } from "lucide-react"
@@ -20,7 +21,7 @@ export function ReplacePhoto({id,slot,compact=false}:{id:string;slot:PhotoSlot;c
       if(!file) return
       setBusy(true); setStatus("")
       try {await save(id,slot,file);setStatus("Photo saved.")}
-      catch(error){setStatus(error instanceof Error ? error.message : "Upload failed. Try again.")}
+      catch(error){shake(e.target.closest("label"));setStatus(error instanceof Error ? error.message : "Upload failed. Try again.")}
       finally {setBusy(false)}
     }}/>
   </label><span role="status" className={status?"w-max max-w-48 rounded bg-neutral-950 px-2 py-1 text-xs text-white":"hidden"}>{status}</span></div>

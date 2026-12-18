@@ -1,3 +1,5 @@
+import { flyToCart } from "@/lib/fly-to-cart"
+import { shake } from "@/lib/form-feedback"
 import { useContext } from "react"
 import { Website } from "./website"
 import ShopLooks from "./shop-looks"
@@ -40,7 +42,7 @@ import AdminDashboard, { type Customer, type Inventory, type Order, type OrderDe
 
 type Cart = { attempt: string; quantities: Record<string, number> }
 
-const button = "rounded-full bg-neutral-800 px-4 py-2 text-sm font-semibold text-black disabled:opacity-50"
+const button = "justify-self-start min-h-11 rounded-full bg-neutral-800 px-4 py-2 text-sm font-semibold text-black disabled:opacity-50"
 const link = "rounded px-2 py-2 text-sm link-hover"
 const field = "rounded-lg border bg-background px-3 py-2"
 import TeeColorTags, { teeColors } from "./tee-color-tags"
@@ -237,8 +239,35 @@ export default function Store({ email, userId, signIn, navHost, mainLinks }: { e
       }
       if (page === "admin") setLoadingDashboard(false)
     }
-    void load()
-    return () => { controller.abort(); window.clearTimeout(refreshTimer) }
+    let inventoryTimer: number | undefined
+    let refreshing = false
+    async function refreshInventory() {
+      if (!client || signal.aborted || document.hidden || refreshing) return
+      refreshing = true
+      try {
+        const { data, error } = await client.from("product_prices").select("*").abortSignal(signal)
+        if (signal.aborted || error || !data) return
+        // Replacing a dashboard row remounts its inputs. Keep drafts intact.
+        if (page === "admin" && document.querySelector('.inventory-row[data-unsaved="true"]')) return
+        const rows = data.filter(row => !retiredProducts.has(row.product_id))
+        setInventory(previous => JSON.stringify(previous) === JSON.stringify(rows) ? previous : rows)
+      } finally {
+        refreshing = false
+      }
+    }
+    void load().then(() => {
+      if (signal.aborted) return
+      inventoryTimer = window.setInterval(refreshInventory, 15000)
+      window.addEventListener("focus", refreshInventory)
+      document.addEventListener("visibilitychange", refreshInventory)
+    })
+    return () => {
+      controller.abort()
+      window.clearTimeout(refreshTimer)
+      window.clearInterval(inventoryTimer)
+      window.removeEventListener("focus", refreshInventory)
+      document.removeEventListener("visibilitychange", refreshInventory)
+    }
   }, [userId, revision, page])
 
   function quantity(id: string, value: number) {
@@ -254,7 +283,9 @@ export default function Store({ email, userId, signIn, navHost, mainLinks }: { e
     if (busy) return
     setBusy(true)
     setMessage("")
+    const action = document.activeElement?.closest("button") ?? null
     try { await work() } catch (error) {
+      shake(action)
       setMessage(error && typeof error === "object" && "message" in error ? String(error.message) : "Request failed. Try again.")
     } finally {
       setRevision(n => n + 1)
@@ -326,18 +357,12 @@ export default function Store({ email, userId, signIn, navHost, mainLinks }: { e
     </dialog>
     {mainLinks && createPortal(<>
       {isStorePage && <a className={admin ? "inline-flex min-h-11 items-center gap-1 text-xs" : "page-back"} aria-label={backLabel} title={backLabel} href={backHref}><ArrowLeft size={20} aria-hidden="true" />{admin && backLabel}</a>}
-      {admin && !isStorePage ? (
-        <div className="admin-home-links">
-          <a href="#shop">Collection <span aria-hidden="true">↗</span></a>
-          <a href="#admin"><LayoutDashboard size={14} aria-hidden="true"/>Admin dashboard</a>
-        </div>
-      ) : (
-        <>
-          <a href="#shop" className="home-collection-link link-hover">{admin ? "Collection" : site.collection}</a>
-          {admin && page !== "admin" && <a className="link-hover inline-flex items-center gap-1.5 rounded border border-white/30 px-2 py-1 text-xs" href="#admin"><LayoutDashboard size={15} aria-hidden="true"/>Admin dashboard</a>}
-        </>
-      )}
+      <a href="#shop" className="home-collection-link link-hover">{site.collection}</a>
     </>, mainLinks)}
+    {navHost && admin && page !== "admin" && createPortal(
+      <a className="admin-shortcut" href="#admin" aria-label="Admin dashboard" title="Admin dashboard">
+        <LayoutDashboard size={17} aria-hidden="true"/><span>Dashboard</span>
+      </a>, navHost)}
     {navHost && customer && createPortal(<div role="group" aria-label="Shop navigation" className="account-links">
       <a aria-current={page==="cart"||page==="cart-checkout"?"page":undefined} className="account-icon" title={"Cart (" + count + ")"} href="#cart">
         <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />
@@ -445,10 +470,10 @@ export default function Store({ email, userId, signIn, navHost, mainLinks }: { e
                 }} />
             <p>{item.description}</p>
             <ul className="list-inside list-disc text-sm text-muted-foreground">{item.details?.map(detail => <li key={detail}>{detail}</li>)}</ul>
-            <p aria-live="polite"><StockLabel quantity={size ? item.sizeStock?.[size] ?? null : item.confirmedStock} showCount />{size && !isOneSize(item.id) && " · Size " + size}</p>
+            <div aria-live="polite" className="empty:hidden"><StockLabel quantity={size ? item.sizeStock?.[size] ?? null : item.confirmedStock} /></div>
             {isOneSize(item.id) ? <p className="text-sm font-semibold">One size</p> : <fieldset className="flex gap-2"><legend className="mb-1.5 text-sm">Size</legend>{sizes.map(s=><button key={s} disabled={!item.sizeStock?.[s]} aria-pressed={size===s} className="product-size rounded border px-2 py-1 disabled:opacity-70 aria-pressed:bg-neutral-700 aria-pressed:text-primary-foreground" onClick={()=>setSelected({...selected,[item.id]:s})}>{s}</button>)}</fieldset>}
             {(!userId || customer) && <button className={button} disabled={!item.stock || (cart.quantities[variant] ?? 0) >= available}
-              onClick={() => { if (!userId) { signIn(); return } quantity(variant, (cart.quantities[variant] ?? 0) + 1); setMessage(item.name + " added to cart.") }}>
+              onClick={event => { if (!userId) { signIn(); return } quantity(variant, (cart.quantities[variant] ?? 0) + 1); flyToCart(event.currentTarget, item.image); setMessage(item.name + " added to cart.") }}>
               {!inventory.length ? "Stock unavailable" : !item.stock ? "Out of stock" : !size ? "Choose a size" : !userId ? "Sign in to add" : (cart.quantities[variant] ?? 0) >= available ? "All available stock in cart" : "Add to cart"}
             </button>}
             {(!userId || customer) && <button className={button} disabled={!size || available < 1} onClick={() => {
@@ -472,7 +497,13 @@ export default function Store({ email, userId, signIn, navHost, mainLinks }: { e
             </details>}
           </div>
         </article>}
-        {page === "profile" && customer && userId && <><dl className="grid max-w-2xl gap-1 rounded-xl border bg-card px-5 py-4"><dt className="text-sm text-neutral-300">Account email</dt><dd className="break-all font-medium">{email}</dd></dl><DeliveryAddress userId={userId} /></>}
+        {page === "profile" && customer && userId && <div className="profile-settings grid w-full min-w-0 max-w-2xl gap-4">
+          <div className="flex items-center gap-3 rounded-2xl border bg-card p-4 sm:px-6">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-yellow-300/10 text-yellow-300"><UserRound size={20} aria-hidden/></span>
+            <dl className="min-w-0"><dt className="text-xs text-neutral-400">Account email</dt><dd className="break-all font-medium">{email}</dd></dl>
+          </div>
+          <DeliveryAddress userId={userId} />
+        </div>}
         {page === "checkout" && customer && (instant && instantItem ? <article className="receipt-card">
           <header className="receipt-heading"><span>RESULT · ORDER RECEIPT</span><span>#{instant.attempt.slice(0,8).toUpperCase()}</span></header>
           <div className="receipt-product">
@@ -499,7 +530,7 @@ export default function Store({ email, userId, signIn, navHost, mainLinks }: { e
             const row=entry && {...entry,stock:size ? entry.size_stock?.[size] ?? 0 : 0}
             return <div key={id} className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
               <div className="flex items-center gap-3">{catalog.find(p=>p.id===product)?.image && <img src={catalog.find(p=>p.id===product)?.image} alt="" className="size-20 rounded-lg bg-neutral-200 object-contain p-1"/>}<div><strong>{productName(product) + " · " + sizeLabel(product,size)}</strong>
-                <p>{row ? formatPeso(row.price) + " each · " + row.stock + " in stock" : "Stock unavailable"}</p>
+                <p>{row ? formatPeso(row.price) + " each " : "Stock unavailable"}<StockLabel quantity={row?.size_stock?.[size ?? "M"] ?? row?.stock ?? null} /></p>
                 {row && qty > row.stock && <p className="text-sm text-destructive">Reduce the quantity or remove this item to place your order.</p>}
               </div>
               </div>{page === "cart" && <div className="flex items-center gap-3"><button aria-label={"Decrease quantity of " + productName(product) + " · " + sizeLabel(product,size)} disabled={busy} className={field} onClick={() => quantity(id, qty - 1)}>−</button>

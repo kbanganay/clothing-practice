@@ -1,3 +1,4 @@
+import { shake } from "@/lib/form-feedback"
 import { useEffect, useState } from "react"
 import { supabase } from "@/lib/supabase"
 
@@ -46,7 +47,7 @@ export function BannerEditor() {
     void load()
     return () => { active=false }
   }, [])
-  async function save() {
+  async function save(form: HTMLFormElement) {
     if (!supabase || busy || original === null) return
     setBusy(true)
     try {
@@ -55,12 +56,12 @@ export function BannerEditor() {
       if(result.error) throw result.error
       setOriginal(value);setDraft(value);setStatus(value ? "Announcement published." : "Banner hidden.")
       window.dispatchEvent(new Event("banner-published"))
-    } catch { setStatus("Could not publish. Refresh to check the latest announcement and try again.") }
+    } catch { shake(form.querySelector("button")); setStatus("Could not publish. Refresh to check the latest announcement and try again.") }
     finally {setBusy(false)}
   }
   return <details className="rounded-xl border bg-card p-4">
     <summary className="cursor-pointer font-semibold">Announcement banner</summary>
-    <form className="mt-4 grid gap-3" onSubmit={event=>{event.preventDefault();void save()}}>
+    <form className="mt-4 grid gap-3" onSubmit={event=>{event.preventDefault();void save(event.currentTarget)}}>
       <label className="grid gap-1 text-sm">Banner message<input value={draft} disabled={original===null || busy} onChange={e=>{setDraft(e.target.value);setStatus("")}} maxLength={240} className="rounded-lg border bg-background px-3 py-2" /></label>
       <small>Publish an empty message to hide the banner.</small>
       <button disabled={busy || original===null || draft.trim()===original} className="justify-self-start rounded-full bg-neutral-800 px-4 py-2 text-sm text-primary-foreground disabled:opacity-40">Publish banner</button>

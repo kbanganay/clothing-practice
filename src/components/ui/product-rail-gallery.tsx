@@ -564,7 +564,10 @@ export function ClothingRailHero({
   const [focusIndex, setFocusIndex] = React.useState(0);
   const [openIndex, setOpenIndex] = React.useState(null as number | null);
   const [reduced, setReduced] = React.useState(false);
-  const [playing, setPlaying] = React.useState(autoplay);
+  const [hovering, setHovering] = React.useState(false);
+  const [pressing, setPressing] = React.useState(false);
+  const [keyboardFocus, setKeyboardFocus] = React.useState(false);
+  const playing = autoplay && !hovering && !pressing && !keyboardFocus;
   const [lifted, setLifted] = React.useState(null as number | null);
   const returnFocus = React.useRef(null as number | null);
   const pendingOpen = React.useRef(-1);
@@ -583,7 +586,6 @@ export function ClothingRailHero({
     return () => media.removeEventListener("change", update);
   }, []);
 
-  React.useEffect(() => { setPlaying(autoplay); }, [autoplay]);
 
   React.useLayoutEffect(() => {
     const stage = stageRef.current;
@@ -799,7 +801,6 @@ export function ClothingRailHero({
     });
   }, [impulse]);
 
-  const stop = React.useCallback(() => setPlaying(false), []);
 
   React.useEffect(() => {
     if (!playing || reduced || openIndex !== null || count === 0 || !size.width) return;
@@ -814,12 +815,12 @@ export function ClothingRailHero({
 
   const [slideDirection, setSlideDirection] = React.useState(0);
   const open = React.useCallback((index: number, direction = 0) => {
-    stop();
+    setHovering(false);
     setSlideDirection(direction);
     setActive(index);
     setOpenIndex(index);
     onOpenChange?.(index);
-  }, [onOpenChange, stop]);
+  }, [onOpenChange]);
 
   const close = React.useCallback(() => {
     setOpenIndex(null);
@@ -857,7 +858,6 @@ export function ClothingRailHero({
       const now = performance.now();
       if (!p.moved && Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(event.clientY - p.y)) {
         p.moved = true;
-        stop();
         if (stage.isConnected) stage.setPointerCapture(event.pointerId);
         if (!live.current.size.carousel && p.index >= 0) {
           s.drag = p.index;
@@ -891,11 +891,13 @@ export function ClothingRailHero({
       const keep = box ? Math.abs(event.clientX - box.left - (s.x[current] ?? 0)) < footprint(live.current.size.h, 0) / 2 + 14 : false;
       if (keep && (hit === null || Math.abs(event.clientY - (box?.top ?? 0)) < live.current.size.h + 40)) return;
     }
-    if (hit !== null) { stop(); choose(hit); }
+    if (hit !== null) choose(hit);
   };
 
   const onPointerDown = (event: React.PointerEvent) => {
     if (event.button !== 0) return;
+    setPressing(true);
+    setKeyboardFocus(false);
     const hit = nearest(event.clientX, event.clientY);
     const now = performance.now();
     pendingOpen.current = -1;
@@ -905,6 +907,7 @@ export function ClothingRailHero({
   const finishPointer = (event: React.PointerEvent, cancelled: boolean) => {
     const p = pointer.current;
     if (p.id !== event.pointerId) return;
+    setPressing(false);
     const s = sim.current;
     const stage = stageRef.current;
     if (stage?.hasPointerCapture(event.pointerId)) stage.releasePointerCapture(event.pointerId);
@@ -930,7 +933,6 @@ export function ClothingRailHero({
       return;
     }
     if (cancelled || p.moved || p.index < 0) return;
-    stop();
     const touch = p.kind !== "mouse";
     if (touch && (live.current.active ?? (live.current.size.carousel ? live.current.carouselIndex : null)) !== p.index) choose(p.index);
     else pendingOpen.current = p.index;
@@ -940,7 +942,6 @@ export function ClothingRailHero({
     const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
     if (!keys.includes(event.key)) return;
     event.preventDefault();
-    stop();
     const from = active ?? focusIndex;
     const next = event.key === "Home" ? 0 : event.key === "End" ? count - 1 : clamp(from + (event.key === "ArrowRight" ? 1 : -1), 0, count - 1);
     setFocusIndex(next);
@@ -983,7 +984,16 @@ export function ClothingRailHero({
         onPointerDown={onPointerDown}
         onPointerUp={(event) => finishPointer(event, false)}
         onPointerCancel={(event) => finishPointer(event, true)}
-        onPointerLeave={(event) => { if (event.pointerType === "mouse" && pointer.current.id < 0 && !size.carousel && !document.activeElement?.matches("[data-garment]:focus-visible")) choose(null); }}
+        onPointerEnter={event => { if (event.pointerType === "mouse") setHovering(true); }}
+        onPointerLeave={event => {
+          if (event.pointerType !== "mouse") return;
+          setHovering(false);
+          if (!event.currentTarget.hasPointerCapture(event.pointerId)) setPressing(false);
+          if (pointer.current.id < 0 && !size.carousel && !keyboardFocus && (!autoplay || reduced)) choose(null);
+        }}
+        onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setKeyboardFocus(false);
+        }}
         onKeyDown={onKeyDown}
       >
         <div aria-hidden="true" data-rail className="pointer-events-none absolute inset-x-0 z-0" style={{ top: railY - railR, height: railR * 2 }}>
@@ -1021,7 +1031,11 @@ export function ClothingRailHero({
               aria-pressed={turned}
               className="absolute left-0 cursor-pointer rounded-xl outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
               style={{ top: railY - (HOOK_TOP / VB_H) * h, width: boxW, height: h, zIndex: turned ? 30 : 10 + i, visibility: lifted === i ? "hidden" : undefined, transform: `translate3d(${((sim.current.x[i] ?? 0) - boxW / 2).toFixed(2)}px,0,0)` }}
-              onFocus={() => { setFocusIndex(i); if (pointer.current.id < 0) { stop(); choose(i); } }}
+              onFocus={event => {
+                setFocusIndex(i);
+                setKeyboardFocus(event.currentTarget.matches(":focus-visible"));
+                if (pointer.current.id < 0) choose(i);
+              }}
               onClick={(event) => { const pending = pendingOpen.current; pendingOpen.current = -1; if (event.detail === 0 || pending === i) open(i); }}
             >
               <span ref={(node) => { swings.current[i] = node; }} className="absolute inset-0" style={{ scale: item.rackLength ? `1 ${item.rackLength}` : undefined, transformOrigin: `50% ${(HOOK_TOP / VB_H) * 100}%` }}>
@@ -1065,7 +1079,7 @@ export function ClothingRailHero({
       {size.carousel && count > 1 && (
         <div className="rack-picker relative z-10 flex justify-center" role="group" aria-label={labels.show}>
           {items.map((item, i) => (
-            <button key={item.id} type="button" aria-label={`${labels.show} ${item.name}`} aria-current={carouselIndex === i} onClick={() => { stop(); choose(i); }} className="grid size-9 place-items-center rounded-full"><span className={carouselIndex === i ? "h-1.5 w-6 rounded-full bg-yellow-300" : "size-1.5 rounded-full bg-white/60"} /></button>
+            <button key={item.id} type="button" aria-label={`${labels.show} ${item.name}`} aria-current={carouselIndex === i} onClick={() => choose(i)} className="grid size-9 place-items-center rounded-full"><span className={carouselIndex === i ? "h-1.5 w-6 rounded-full bg-yellow-300" : "size-1.5 rounded-full bg-white/60"} /></button>
           ))}
         </div>
       )}

@@ -1,7 +1,8 @@
+import { invalidField, shake } from "@/lib/form-feedback"
 import { useEffect, useState } from "react"
 import { supabase } from "@/lib/supabase"
 import "flag-icons/css/flag-icons.min.css"
-import { ChevronDown, Phone, Pencil, Trash2 } from "lucide-react"
+import { Check, MapPin, ChevronDown, Phone, Pencil, Trash2 } from "lucide-react"
 import { getCountries, getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js/min"
 
 const names = new Intl.DisplayNames(["en"], {type:"region"})
@@ -66,25 +67,34 @@ export default function DeliveryAddress({userId,children,locked=false}:{userId:s
     const address=Object.fromEntries(fields.map(([key])=>[key,String(data.get(key)).trim()])) as Address
     address.country="Philippines"
     const phone = parsePhoneNumberFromString(address.phone, String(data.get("dialCountry")) as CountryCode)
-    if(!phone?.isPossible()){setError("Enter a valid phone number for the selected country.");return}
+    if(!phone?.isPossible()){invalidField(form.querySelector('[name="phone"]'));setError("Enter a valid phone number for the selected country.");return}
     address.phone=phone.number
     setSaving(true); setError("")
     try {
       const result=await supabase!.from("customer_addresses").upsert({...address,user_id:userId})
       if(result.error) throw result.error
       setSaved(address); setEditing(false)
-    } catch {setError("Could not save your address. Check your entries and try again.")}
+    } catch {shake(form.querySelector("button:not([type=button])"));setError("Could not save your address. Check your entries and try again.")}
     finally {setSaving(false)}
   }
-  return <section className="grid max-w-2xl gap-4 rounded-xl border bg-card p-5">
-    <h2 className="text-xl font-semibold">Delivery address</h2>
+  return <section className="grid min-w-0 max-w-2xl gap-4 rounded-2xl border bg-card p-4 sm:p-6">
+    <h2 className="flex items-center gap-2 text-xl font-semibold tracking-tight"><MapPin size={20} aria-hidden/>Delivery address</h2>
     {error && <p role="alert">{error} {!editing && <button onClick={()=>setRetry(n=>n+1)}>Retry</button>}</p>}
-    {loading ? <p>Loading address…</p> : editing ? <form className="address-editor address-transition grid gap-3 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();void save(e.currentTarget)}}>
-      <label className="grid gap-1 text-sm sm:col-span-2">Country / region<select className="rounded border bg-background p-2"><option>Philippines</option></select></label>
-      {fields.map(([key,label,auto])=>key==="phone" ? <PhoneField key={key} value={saved?.phone}/> : <label key={key} className={"grid gap-1 text-sm "+(["street","barangay","region","phone"].includes(key)?"sm:col-span-2":"")}>{label}
-      <input required aria-label={label} autoComplete={auto} type="text" inputMode={key==="postal_code"?"numeric":undefined} pattern={key==="postal_code"?"[0-9]{4}":undefined} defaultValue={saved?.[key]} name={key} maxLength={key==="street"?250:key==="postal_code"?4:key.endsWith("_name")?100:120} className="rounded border bg-background p-2"/></label>)}
-      <div className="flex gap-4"><button disabled={saving} className="rounded bg-neutral-800 px-4 py-2">{saving?"Saving…":"Save"}</button>
-      <button data-action="danger" type="button" disabled={saving} onClick={()=>{setEditing(false);setError("")}}>Cancel</button></div>
+    {loading ? <p>Loading address…</p> : editing ? <form className="address-editor address-transition grid min-w-0 gap-5" onSubmit={e=>{e.preventDefault();void save(e.currentTarget)}}>
+      {(["Recipient", "Shipping address"] as const).map(group => (
+        <div key={group} role="group" aria-label={group} className="grid min-w-0 gap-3 sm:grid-cols-2">
+          <h3 className="address-group flex items-center justify-between border-t pt-4 text-xs font-semibold uppercase tracking-widest sm:col-span-2">
+            {group}
+            {group === "Shipping address" && <span className="flex items-center gap-2 text-sm font-normal normal-case tracking-normal text-current"><span aria-hidden className="fi fi-ph"/>Philippines</span>}
+          </h3>
+          {fields.filter(([key]) => (key.endsWith("_name") || key === "phone") === (group === "Recipient")).map(([key,label,auto])=>key==="phone" ? <PhoneField key={key} value={saved?.phone}/> : <label key={key} className={"grid min-w-0 gap-1.5 text-sm "+(["street","barangay","region"].includes(key)?"sm:col-span-2":"")}>{label}
+      <input required aria-label={label} autoComplete={auto} type="text" inputMode={key==="postal_code"?"numeric":undefined} pattern={key==="postal_code"?"[0-9]{4}":undefined} defaultValue={saved?.[key]} name={key} maxLength={key==="street"?250:key==="postal_code"?4:key.endsWith("_name")?100:120} className="min-h-11 w-full min-w-0 rounded-lg border bg-background px-3 py-2 text-base sm:text-sm"/></label>)}
+        </div>
+      ))}
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+        <button type="button" disabled={saving} className="min-h-11 rounded-lg border px-4 text-sm font-medium" onClick={()=>{setEditing(false);setError("")}}>Cancel</button>
+        <button type="submit" disabled={saving} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-yellow-300 px-4 text-sm font-semibold text-black"><Check size={16} aria-hidden/>{saving?"Saving...":"Save address"}</button>
+      </div>
     </form> : saved ? <div className="address-transition address-return grid gap-4">
       <address className="not-italic leading-relaxed"><strong>{saved.first_name} {saved.last_name}</strong><br/>{saved.street}, {saved.barangay}<br/>{saved.postal_code} {saved.city}, {saved.region}<br/>{saved.country} · {saved.phone}</address>
       {confirmDelete && !children ? (

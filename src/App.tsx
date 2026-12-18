@@ -1,3 +1,4 @@
+import { clearField, invalidField as markInvalid, shake } from "@/lib/form-feedback"
 import { Website, useWebsite } from "./components/website"
 import { AnnouncementBanner } from "./components/store-banner"
 import song from "./assets/37a9a002-120f-4e23-b684-e89cf274b81a.m4v?url"
@@ -16,6 +17,17 @@ export default function App() {
     update()
     return () => window.removeEventListener("scroll", update)
   }, [])
+  const [emailQuery, setEmailQuery] = useState<string | null>(null)
+  const [recentEmail, setRecentEmail] = useState(() => {
+    try { return localStorage.getItem("result:last-email") ?? "" } catch { return "" }
+  })
+  function rememberEmail(email: string) {
+    setRecentEmail(email)
+    try {
+      if (email) localStorage.setItem("result:last-email", email)
+      else localStorage.removeItem("result:last-email")
+    } catch { /* Private browsing may restrict storage. */ }
+  }
   const loginDialog = useRef<HTMLDialogElement>(null)
   const logoutDialog = useRef<HTMLDialogElement>(null)
   const [mainLinks, setMainLinks] = useState<HTMLDivElement | null>(null)
@@ -49,6 +61,7 @@ export default function App() {
         window.location.replace("#top")
         window.scrollTo(0, 0)
       }
+      if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session?.user.email) rememberEmail(session.user.email)
       setAccount(session?.user.email ?? null)
       setUserId(session?.user.id ?? null)
       setVerified(Boolean(session?.user.email_confirmed_at))
@@ -73,12 +86,7 @@ export default function App() {
     setNotice("")
     const inputs = form.querySelectorAll<HTMLInputElement>(field === "both" ? "input" : 'input[name="' + field + '"]')
     if (field !== "both") inputs[0]?.focus()
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
-    inputs.forEach(input => {
-      const bar = input.closest(".auth-field")
-      bar?.animate([0,-5,4,-3,2,0].map(x => ({transform: "translateX(" + x + "px)"})),
-        { id: "field-shake", duration: 310, easing: "ease-out" })
-    })
+    inputs.forEach(input => shake(input.closest(".auth-field")))
   }
 
   async function submitAccount(action: "login" | "register" | "logout" | "resend", form?: HTMLFormElement) {
@@ -166,7 +174,12 @@ export default function App() {
   }, [])
   return (
     <Website.Provider value={website}>
-    <div id="top" className="flex min-h-svh flex-col">
+    <div id="top"
+      onInvalidCapture={event => markInvalid(event.target as Element)}
+      onInputCapture={event => clearField(event.target as Element)}
+      onSubmitCapture={event => (event.target as HTMLFormElement).querySelectorAll('[aria-invalid=true]').forEach(clearField)}
+      onResetCapture={event => (event.target as HTMLFormElement).querySelectorAll('[aria-invalid="true"]').forEach(clearField)}
+      className="flex min-h-svh flex-col">
       <AnnouncementBanner />
       <header data-at-top={atTop} className="store-header sticky top-0 z-40">
         <nav aria-label="Main navigation" className="result-nav mx-auto max-w-screen-2xl px-3 sm:px-8">
@@ -201,7 +214,7 @@ export default function App() {
           <h2 id="confirmed-title" className="mt-5 text-3xl font-semibold tracking-tight">Email confirmed</h2>
           <p id="confirmed-message" className="mt-2 text-muted-foreground">You’re signed in to <span className="result-wordmark">RESULT</span>.</p>
           <form method="dialog" className="mt-6">
-            <button className="min-h-12 w-full cursor-pointer rounded-full bg-neutral-800 font-semibold text-primary-foreground">Done</button>
+            <button className="min-h-12 px-6 cursor-pointer rounded-full bg-neutral-800 font-semibold text-primary-foreground">Done</button>
           </form>
         </dialog>
       )}
@@ -229,7 +242,7 @@ export default function App() {
       </dialog>
       <dialog ref={loginDialog} aria-labelledby="login-title"
         onCancel={event => { if (busy) event.preventDefault() }}
-        onClose={() => { setInvalidField(null); loginDialog.current?.querySelector("form")?.reset(); setVisible(false); setPendingEmail("") }}
+        onClose={() => { setEmailQuery(null); setInvalidField(null); loginDialog.current?.querySelector("form")?.reset(); setVisible(false); setPendingEmail("") }}
         className="fixed inset-0 m-auto max-h-[90svh] w-[min(46rem,92vw)] overflow-y-auto rounded-2xl border bg-card p-0 text-card-foreground shadow-2xl backdrop:bg-black/55 backdrop:backdrop-blur-sm">
         <div className="relative grid sm:grid-cols-[0.85fr_1.15fr]">
           <div className="flex min-h-36 items-center justify-center bg-[#e5e5e5] p-5 text-[#171717] dark:bg-[#151515] dark:text-[#ffffff] sm:min-h-96">
@@ -241,7 +254,7 @@ export default function App() {
           </button>
           <div className="flex flex-col justify-center px-6 py-8 sm:px-9 sm:py-14">
             <h2 id="login-title" className="text-4xl font-semibold tracking-tight">{register ? "Create account" : "Sign in"}</h2>
-            <form noValidate className="mt-7 grid gap-5" onInput={event => { stopShake(event.currentTarget); setInvalidField(null); setError("") }} onSubmit={event => {
+            <form noValidate className="mt-7 grid min-w-0 grid-cols-1 gap-5" onInput={event => { stopShake(event.currentTarget); setInvalidField(null); setError("") }} onSubmit={event => {
               event.preventDefault()
               const form = event.currentTarget
               const email = form.elements.namedItem("email") as HTMLInputElement
@@ -253,12 +266,44 @@ export default function App() {
               setInvalidField(null)
               void submitAccount(register ? "register" : "login", event.currentTarget)
             }}>
-              <label className="grid gap-2 text-sm font-medium">Email address
-                <span className="auth-field flex items-center gap-3 rounded-lg border bg-muted/50 px-3">
-                  <Mail aria-hidden="true" size={17} className="text-muted-foreground" />
-                  <input type="email" name="email" aria-invalid={invalidField === "email" || invalidField === "both"} aria-errormessage="auth-error" autoComplete="username" required maxLength={254} placeholder="you@example.com" onChange={() => { setPendingEmail(""); setError(""); setNotice("") }} className="min-w-0 flex-1 bg-transparent py-3 font-normal" />
-                </span>
-              </label>
+              <div className="min-w-0" onBlur={event=>{
+                if (!event.currentTarget.contains(event.relatedTarget)) setEmailQuery(null)
+              }} onKeyDown={event=>{
+                const suggestion = event.currentTarget.querySelector<HTMLButtonElement>(".recent-login button")
+                if (!suggestion) return
+                if (event.key === "ArrowDown") {
+                  event.preventDefault()
+                  suggestion.focus()
+                } else if (event.key === "Escape") {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  event.currentTarget.querySelector("input")?.focus()
+                  setEmailQuery(null)
+                }
+              }}>
+                <label className="grid gap-2 text-sm font-medium">Email address
+                  <span className="auth-field flex items-center gap-3 rounded-lg border bg-muted/50 px-3">
+                    <Mail aria-hidden="true" size={17} className="text-muted-foreground" />
+                    <input type="email" name="email" aria-invalid={invalidField === "email" || invalidField === "both"} aria-errormessage="auth-error" autoComplete="username" required maxLength={254} placeholder="you@example.com" onFocus={e=>setEmailQuery(e.currentTarget.value.trim())} onClick={e=>setEmailQuery(e.currentTarget.value.trim())} onChange={e => { setEmailQuery(e.currentTarget.value.trim()); setPendingEmail(""); setError(""); setNotice("") }} className="min-w-0 flex-1 bg-transparent py-3 font-normal" />
+                  </span>
+                </label>
+                {!register && recentEmail && emailQuery !== null && recentEmail.toLowerCase().startsWith(emailQuery.toLowerCase()) && <div className="recent-login" role="group" aria-label="Recent email" onMouseDown={e=>e.preventDefault()}>
+                  <button type="button" disabled={busy} className="min-w-0 flex-1 px-3 py-2 text-left" onClick={event=>{
+                    const form = event.currentTarget.form!
+                    const email = form.elements.namedItem("email") as HTMLInputElement
+                    const password = form.elements.namedItem("password") as HTMLInputElement
+                    if (email.value !== recentEmail) password.value = ""
+                    email.value = recentEmail
+                    setEmailQuery(null)
+                    setPendingEmail(""); setNotice(""); setError(""); setInvalidField(null)
+                    password.focus()
+                  }}>
+                    <span className="block text-xs text-neutral-400">Last used on this device</span>
+                    <span className="block truncate text-sm font-medium">{recentEmail}</span>
+                  </button>
+                  <button type="button" className="grid size-11 place-items-center" aria-label="Forget recent email" onClick={()=>{rememberEmail(""); setEmailQuery(null)}}><X size={16}/></button>
+                </div>}
+              </div>
               <div className="grid gap-2 text-sm font-medium">
                 <label htmlFor="account-password">Password</label>
                 <div className="auth-field flex items-center rounded-lg border bg-muted/50 pl-3">
@@ -276,7 +321,7 @@ export default function App() {
               {pendingEmail && <button type="button" disabled={busy} onClick={() => void submitAccount("resend")} className="home-collection-link justify-self-start text-sm underline underline-offset-4">Resend confirmation email</button>}
               {notice && <p role="status" className="text-sm">{notice}</p>}
               {!supabase && <p role="status" className="text-sm text-muted-foreground">Sign-in will be available once the Supabase project is connected.</p>}
-              <button type="submit" disabled={busy || !supabase} className="min-h-12 cursor-pointer rounded-full bg-neutral-800 px-5 font-semibold text-primary-foreground hover:bg-neutral-700 disabled:opacity-60">{busy ? "Please wait…" : register ? "Create account" : "Sign in"}</button>
+              <button type="submit" disabled={busy || !supabase} className="min-h-12 justify-self-center cursor-pointer rounded-full bg-neutral-800 px-8 font-semibold text-primary-foreground hover:bg-neutral-700 disabled:opacity-60">{busy ? "Please wait…" : register ? "Create account" : "Sign in"}</button>
             </form>
             <button type="button" disabled={busy} onClick={() => { setInvalidField(null); setRegister(!register); setVisible(false); setError(""); setNotice(""); setPendingEmail("") }}
               className="mt-4 self-center rounded px-2 py-1 text-sm underline underline-offset-4">
@@ -314,7 +359,7 @@ export default function App() {
             {canScroll && <button type="button" className="back-to-top" aria-label="Back to top" title="Back to top" onClick={() => window.scrollTo({top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"})}><ArrowUp size={21} aria-hidden="true" /></button>}
           </nav>
         </div>
-        <audio ref={player} src={song} preload="none" onPlay={() => {setMusicError(""); setPlaying(true)}} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
+        <audio ref={player} src={song} loop preload="none" onPlay={() => {setMusicError(""); setPlaying(true)}} onPause={() => setPlaying(false)} />
       </footer>
     </div>
     </Website.Provider>

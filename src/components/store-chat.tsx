@@ -1,3 +1,4 @@
+import { shake } from "@/lib/form-feedback"
 import ShoppingHelper from "./shopping-helper"
 import type { ShopperItem } from "@/lib/shopping-helper"
 import { useEffect, useRef, useState } from "react"
@@ -63,7 +64,7 @@ function Conversation({ customerId, admin = false }: { customerId: string; admin
       if (!error) lastRead.current = newest
     })
   }, [rows])
-  async function send() {
+  async function send(form: HTMLFormElement) {
     if (!draft.trim() || sending) return
     setSending(true)
     attempt.current ||= crypto.randomUUID()
@@ -71,7 +72,7 @@ function Conversation({ customerId, admin = false }: { customerId: string; admin
       const result = await supabase!.from("store_messages").insert({id:attempt.current, customer_id:customerId, body:draft.trim()})
       if (result.error && result.error.code !== "23505") throw result.error
       setDraft(""); attempt.current = ""; setFailed(false); setRevision(n => n+1)
-    } catch { setFailed(true) } finally { setSending(false) }
+    } catch { shake(form.querySelector("button")); setFailed(true) } finally { setSending(false) }
   }
   return <div className="grid gap-3">
     <div ref={log} role="log" aria-label="Recent messages" className="flex h-[clamp(12rem,47dvh,29rem)] flex-col gap-2 overflow-auto rounded-lg bg-black/30 p-3">
@@ -85,7 +86,7 @@ function Conversation({ customerId, admin = false }: { customerId: string; admin
         </div>
       })}
     </div>
-    <form className="message-composer flex gap-2" onSubmit={e => {e.preventDefault(); void send()}}>
+    <form className="message-composer flex gap-2" onSubmit={e => {e.preventDefault(); void send(e.currentTarget)}}>
       <input aria-label="Message" placeholder="Write a message…" maxLength={2000} disabled={sending} value={draft}
         onChange={e => {setDraft(e.target.value); attempt.current=""; setFailed(false)}} className="min-w-0 flex-1 rounded-lg border bg-background px-3 py-2" />
       <button disabled={sending || !draft.trim()} aria-label="Send message" title="Send message" className="grid size-11 shrink-0 place-items-center rounded-full bg-neutral-800 disabled:opacity-40"><ArrowUp size={20} aria-hidden="true"/></button>

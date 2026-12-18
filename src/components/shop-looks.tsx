@@ -1,3 +1,4 @@
+import { flyToCart } from "@/lib/fly-to-cart"
 import { useContext } from "react"
 import { Website } from "./website"
 import { useLayoutEffect, useRef, useState } from "react"
@@ -50,7 +51,7 @@ function LookItem({ item, cart, admin, customer, signIn, quantity }: Omit<Props,
         </select>}
       <button type="button" disabled={!stock || !size || !available(size)}
         className="inline-flex items-center gap-2 rounded-lg bg-[#ffdf00] px-3 py-2.5 text-sm font-semibold text-black disabled:bg-neutral-800 disabled:text-neutral-300"
-        onClick={() => customer ? quantity(key, count + 1) : signIn()}>
+        onClick={event => { if (!customer) return signIn(); quantity(key, count + 1); flyToCart(event.currentTarget, item.image) }}>
         <ShoppingBag size={15}/>{!stock ? "Stock unavailable" : soldOut ? "Out of stock" : full || (size && !available(size)) ? "All in cart" : "Add to cart"}
       </button>
       <span role="status" className="text-xs text-neutral-300">{count > 0 && count + " in cart"}</span>
@@ -102,12 +103,15 @@ export default function ShopLooks({ products, ...actions }: Props) {
     {edges.right && <button type="button" className={arrow + " right-3"} aria-label="Next look" onClick={() => slide(1)}><ChevronRight /></button>}
     <dialog ref={dialog} aria-label="Shop the look" className="fixed inset-0 m-auto max-h-[90svh] w-[94vw] max-w-6xl overflow-auto rounded-xl bg-neutral-950 text-white backdrop:bg-black/75"
       onClick={e => { if (e.target === e.currentTarget) dialog.current?.close() }}>
+      {actions.customer && <div className="sticky top-3 z-20 flex h-0 justify-end pr-3"><a href="#cart" onClick={()=>dialog.current?.close()} className="look-cart" aria-label="View cart">
+        <ShoppingBag size={18} /><span aria-live="polite">{Object.values(actions.cart).reduce((n,qty)=>n+qty,0)}</span>
+      </a></div>}
       <div className="grid md:grid-cols-[44%_1fr]">
         <button type="button" aria-label="Back to home" onClick={() => dialog.current?.close()}
           className="absolute left-3 top-3 z-10 grid size-11 place-items-center rounded-full bg-black/75 text-white"><ArrowLeft size={20}/></button>
         <img src={look.photo} alt={items.map(item => item.name).join(" with ")} className="h-[36svh] w-full object-contain md:h-[min(80svh,42rem)] md:object-cover"/>
         <div className="p-5 md:p-8">
-          <h2 className="border-b border-white/15 pb-5 text-2xl font-semibold">Shop the look</h2>
+          <h2 className="border-b border-white/15 pb-5 md:pr-16 text-2xl font-semibold">Shop the look</h2>
           <ul>{items.map(item => <LookItem key={item.id} item={item} {...actions} signIn={() => { dialog.current?.close(); actions.signIn() }}/>)}</ul>
         </div>
       </div>

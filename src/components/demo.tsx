@@ -1,6 +1,7 @@
-import { useContext, type CSSProperties } from "react"
+import { useContext, useEffect, type CSSProperties } from "react"
 import { Website, camoSprintId } from "./website"
 import ChromeLogo from "./chrome-logo"
+import StoryCopy from "./story-copy"
 import { formatPeso } from "@/lib/money"
 
 
@@ -210,6 +211,46 @@ export const STORE_ITEMS: (RailGarment & { category: string })[] = [
   ...SHORTS.map(item => ({ ...item, category: "Shorts" })),
 ];
 
+function StoryVideo() {
+  const ref = useRef<HTMLVideoElement>(null)
+  useEffect(() => {
+    const video = ref.current
+    if (!video) return
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)")
+    let visible = false
+    function sync() {
+      if (!video) return
+      if (!visible || document.hidden || motion.matches) {
+        video.pause()
+        return
+      }
+      video.muted = true
+      if (video.paused) void video.play().catch(() => {
+        // Keep the poster visible and retry on the next user gesture.
+      })
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting
+      sync()
+    })
+    observer.observe(video)
+    motion.addEventListener("change", sync)
+    document.addEventListener("visibilitychange", sync)
+    document.addEventListener("pointerup", sync)
+    return () => {
+      observer.disconnect()
+      motion.removeEventListener("change", sync)
+      document.removeEventListener("visibilitychange", sync)
+      document.removeEventListener("pointerup", sync)
+    }
+  }, [])
+  return <video ref={ref} className="story-film" aria-hidden="true" muted playsInline loop
+    poster="/nyc-crosswalk-poster.jpg" preload="metadata">
+    <source media="(max-width: 1024px)" src="/nyc-crosswalk-mobile.mp4" type="video/mp4"/>
+    <source src="/nyc-crosswalk.mp4" type="video/mp4"/>
+  </video>
+}
+
 export default function ClothingRailHeroDemo({ children, autoplay = true, items = RAIL_DEMO_ITEMS, shorts = SHORTS }: { children?: React.ReactNode; autoplay?: boolean; items?: RailGarment[]; shorts?: RailGarment[] }) {
   const showroom = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -286,12 +327,12 @@ export default function ClothingRailHeroDemo({ children, autoplay = true, items 
       />
       </div>
       <section aria-labelledby="collection-story" className="collection-story">
-        {site.storyPhoto ? <img className="story-film" src={site.storyPhoto} alt="" /> : <video className="story-film" aria-hidden="true" src="/nyc-crosswalk.mp4" muted playsInline loop preload="metadata" autoPlay={!window.matchMedia("(prefers-reduced-motion: reduce)").matches} />}
+        {site.storyPhoto ? <img className="story-film" src={site.storyPhoto} alt="" /> : <StoryVideo />}
         <div className="mx-auto grid max-w-6xl items-center gap-8 px-6 py-[5.5rem] sm:grid-cols-2 sm:px-10 md:py-[8.5rem]">
           <div className="story-emblem justify-self-center"><ChromeLogo /></div>
           <div className="story-copy">
             <h2 id="collection-story" className="result-wordmark text-5xl sm:text-6xl">{site.storyTitle}</h2>
-            <p className="mt-6 max-w-md text-base leading-relaxed sm:text-lg">{site.story.split(/(\bRESULT\b)/).map((part,i)=>i%2 ? <span key={i} className="result-wordmark">{part}</span> : part)}</p>
+            <div className="mt-6 max-w-lg text-base leading-relaxed text-white drop-shadow-md sm:text-lg"><StoryCopy text={site.story}/></div>
           </div>
         </div>
       </section>

@@ -25,7 +25,7 @@ export const defaults = {
   bottomsButton: "Shop bottoms",
   collection: "Shop the collection",
   storyTitle: "RESULT",
-  story: "We called it RESULT because the final look comes from you. A faded tee, wide-cut cargos, a flash of yellow across the camo. Every piece has a detail you can build a fit around. Wear it loose for a late skate or button it up for a night out. Same clothes, your signature.",
+  story: "Everything you are today is the result of something. The risks you took, the chances you missed, the people you met, and the days nobody saw you trying. Even the things that didn't go as planned shaped who you became.\n\nRESULT is a reflection of that journey. Always evolving, never limited to one identity, one style, or one direction. Because who you are today is only part of who you're becoming.\n\nYou are the RESULT.",
   lookLabel: "Shop the look",
   topsPhoto: "", bottomsPhoto: "", storyPhoto: "", shopPhoto: "",
   autoplay: true,
@@ -48,6 +48,9 @@ function readSite(raw: Partial<Site>): Site {
   for (const key of Object.keys(defaults) as (keyof Site)[]) {
     if (key === "looks" || key === "autoplay") continue
     const value = raw[key]
+    // Use the new story for previously published defaults while keeping custom copy.
+    if (key === "story" && value === "We choose the cut, the fabric, the finish. You choose how it all comes together.\n\nSame piece. Different RESULT.") continue
+    if (key === "story" && value === "We called it RESULT because the final look comes from you. A faded tee, wide-cut cargos, a flash of yellow across the camo. Every piece has a detail you can build a fit around. Wear it loose for a late skate or button it up for a night out. Same clothes, your signature.") continue
     if (typeof value === "string" && (!key.endsWith("Photo") || validPhoto(value))) site[key] = value
   }
   site.autoplay = raw.autoplay !== false
