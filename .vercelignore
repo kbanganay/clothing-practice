@@ -1,0 +1,9 @@
+.env
+.env.*
+.agents/
+.codex/
+.aws/
+supabase/
+dist/
+node_modules/
+*.log

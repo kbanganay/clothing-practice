@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>RESULT Track Star</title>
+  <rect width="64" height="64" rx="11" fill="#141414"/>
+  <g fill="#fff" transform="translate(32 32) scale(1.06) translate(-32 -32)">
+    <path d="M9 29C21 21 40 15 55 16C40 17 25 22 17 30C19 26 15 26 9 29Z"/>
+    <path d="M3 46C15 29 39 18 61 19C38 21 20 32 12 46Z"/>
+    <path fill-rule="evenodd" d="M15 46C25 31 45 21 61 22C56 31 49 37 39 38L52 46H41L32 38H29L22 46ZM32 35C44 35 52 30 55 26C46 26 37 31 32 35Z"/>
+    <path d="m47 27 .3 1.8 1.8.1-1.5 1 .3 1.8-1.3-1-1.6 1 .7-1.8-1.2-1 1.8-.1Z"/>
+  </g>
+</svg>

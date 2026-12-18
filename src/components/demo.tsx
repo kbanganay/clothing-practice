@@ -1,165 +1,298 @@
+import ChromeLogo from "./chrome-logo"
+import { formatPeso } from "@/lib/money"
 "use client";
 
+import { useLayoutEffect, useRef, useState } from "react";
+import { ArrowUpRight } from "lucide-react";
 import ClothingRailHero from "@/components/ui/product-rail-gallery";
 import type { RailGarment } from "@/components/ui/product-rail-gallery";
 
+export const catalogPrices = {
+  "puffer": 2950,
+  "camoSprint": 1250,
+  "shellJacket": 2150,
+  "shellPants": 1650,
+  "fleeceShorts": 1050,
+  "doubleKnee": 1350,
+  "camoCargo": 1250
+} as const
+
+function hoodedPuffer(color: "Black" | "Red"): RailGarment {
+  const id = "result-puffer-" + color.toLowerCase()
+  return {
+    id, name: "RESULT Hooded Puffer · " + color, kind: "jacket",
+    color: color === "Black" ? "#171719" : "#b72530",
+    tag: formatPeso(catalogPrices.puffer),
+    description: "A boxy puffer cut just above the hip, with broad quilted panels and an oversized padded hood. The RESULT wordmark sits on the chest and the Track Star marks the upper back.",
+    details: ["Oversized hood", "Slightly cropped fit", "Full zip"],
+    image: "/" + id + "-front.png",
+    backImage: "/" + id + "-back.png",
+    sideImage: "/" + id + "-side.png",
+    modelImage: "/" + id + "-model.jpg",
+  }
+}
+
+export const camoSprintId = "3bda22bf-4339-46aa-8237-5a1e9308df57"
+
 export const RAIL_DEMO_ITEMS: RailGarment[] = [
+  {
+    id: camoSprintId,
+    name: "RESULT Camo Sprint Long Sleeve",
+    kind: "knit",
+    color: "#505336",
+    tag: formatPeso(catalogPrices.camoSprint),
+    description: "Olive camo in a textured waffle knit. A small yellow RESULT sits on the left chest, with the running R across the back.",
+    details: ["Boxy fit", "Raglan sleeves", "Ribbed cuffs"],
+    image: "/camo-sprint-front.svg",
+    backImage: "/camo-sprint-back.svg",
+    sideImage: "/camo-sprint-side.svg",
+    modelImage: "/camo-sprint-model.png",
+  },
+  hoodedPuffer("Black"),
+  {
+    id: "result-shell-jacket",
+    name: "Result Shell Track Jacket",
+    kind: "jacket",
+    color: "#121212",
+    tag: formatPeso(catalogPrices.shellJacket),
+    description: "White piping runs across the chest and sleeves of this black shell jacket. A full-length zip closes the stand collar, with a small RESULT chest mark and a larger wordmark across the back.",
+    details: ["Full-zip stand collar", "Elastic cuffs and hem", "Shell tracksuit"],
+    image: "/result-shell-jacket-front.png",
+    backImage: "/result-shell-jacket-back.png",
+    sideImage: "/result-shell-jacket-side.png",
+    modelImage: "/result-shell-lookbook.png",
+  },
+  {
+    id: "push-r-black",
+    name: "Push R Tee · Black",
+    kind: "tee",
+    color: "#101010",
+    tag: formatPeso(900),
+    description: "A cream figure leans into a cobalt-blue R sign at the center of a black oversized tee. A white RESULT label sits inside the collar.",
+    details: ["Center chest graphic", "Dropped shoulders", "Plain back"],
+    image: "/push-r-front.png",
+    backImage: "/plaid-black-back.png",
+    sideImage: "/plaid-black-side.png",
+    modelImage: "/push-r-model.png",
+  },
+  {
+    id: "stack-check-white",
+    name: "Stack Check Tee · White",
+    kind: "tee",
+    color: "#fafafa",
+    tag: formatPeso(900),
+    description: "Light camel plaid fills the stacked RES / ULT letters, with a small star beside the S. Finished with a RESULT neck label and a plain back.",
+    details: ["Plaid front print", "Oversized fit", "Plain back"],
+    image: "/plaid-white-front.png",
+    backImage: "/plaid-white-back.png",
+    sideImage: "/plaid-white-side.png",
+    modelImage: "/plaid-white-model.png",
+  },
+  {
+    id: "result-script-tee",
+    name: "Result Script Tee · Black",
+    kind: "tee",
+    color: "#101010",
+    tag: formatPeso(900),
+    description: "A small white Result signature sits high on the chest. Across the back, the script stretches from shoulder to shoulder.",
+    details: ["Boxy cropped fit", "Center chest print", "Shoulder-wide back print"],
+    image: "/result-script-front.svg",
+    backImage: "/result-script-back.svg",
+    sideImage: "/result-script-side.svg",
+    modelBackImage: "/result-script-model.png",
+  },
+  {
+    id: "track-star-runner-tee",
+    name: "Track Star Runner Tee · Black",
+    kind: "tee",
+    color: "#121212",
+    tag: formatPeso(900),
+    description: "An oversized white Track Star and RESULT wordmark stretch across the center chest. The back carries the R alone, with a sharp tip and lightly distressed ink.",
+    details: ["Dropped shoulders", "Oversized center chest print", "Distressed back print"],
+    image: "/runner-tee-front.png",
+    backImage: "/runner-tee-back.png",
+    sideImage: "/runner-tee-profile.svg",
+    modelImage: "/runner-tee-model.png",
+    modelBackImage: "/runner-tee-model-back.png",
+  },
+  {
+    id: "stop-copying-tee",
+    name: "Stop Copying Me Tee · Black",
+    kind: "tee",
+    color: "#121212",
+    tag: formatPeso(900),
+    description: "STOP COPYING ME YOU'RE NOT EVEN DOING IT RIGHT. White lettering over a small RESULT wordmark on a black oversized tee.",
+    details: ["Dropped shoulders", "Front graphic", "Plain back"],
+    image: "/stop-copying-front.png",
+    backImage: "/stop-copying-back.png",
+    sideImage: "/stop-copying-side.png",
+    modelImage: "/stop-copying-model.png",
+  },
 
-      {
-    id: "my-shirt",
-    name: "My shirt",
-    kind: "tee",
-    color: "#EFEBE2",
-    tag: "$48",
-    description: "My own design.",
-    details: ["Cotton", "Regular fit"],
-    image: "/chrome-hearts-rep-t-shirt-up-to-xxl-for-the-big-boys-v0-v34jm9uq0foh1-removebg-preview.png",
-    backImage: "/shirts/my-shirt-back.png",
-    sideImage: "https://cdn.21st.dev/assets/mirror/b3/b3b6984ea94b8b8cd19fb15387e89dca457ac0f947115c2a54a33217e4fb4571.webp",
-
-  },
-  {
-    id: "cc-graphic",
-    name: "Graphic tee · CCgather",
-    kind: "tee",
-    color: "#101214",
-    tag: "$52",
-    description: "Black tee with the CCgather wordmark printed front and back.",
-    details: ["240 gsm", "Regular fit", "Screen print"],
-    image: "https://cdn.21st.dev/assets/mirror/d7/d769f183472d0fd98a7aff2a643593748cd36ef9da1497d9bf6f0d87d1025a9b.webp",
-    backImage: "https://cdn.21st.dev/assets/mirror/fe/fec6f7e96b198cc5b9aad333ca2c4c10968a746d87f6dc11d9c118607b509058.webp",
-    sideImage: "https://cdn.21st.dev/assets/mirror/b3/b3b6984ea94b8b8cd19fb15387e89dca457ac0f947115c2a54a33217e4fb4571.webp",
-  },
-  {
-    id: "oxford-sky",
-    name: "Oxford shirt · Sky",
-    kind: "shirt",
-    color: "#A3D3EB",
-    tag: "$74",
-    description: "Pale sky oxford with a button-down collar and a tiny Maestiq embroidery.",
-    details: ["Oxford cotton", "Button-down collar", "Chest pocket"],
-    image: "https://cdn.21st.dev/assets/mirror/47/470a7723cef068f81e8a4c09d1ab3f8630c61b734c2168b10f3858e45efbf31f.webp",
-    backImage: "https://cdn.21st.dev/assets/mirror/9b/9be14e5dce879756775677e2d82dadc2ad9a1690b7df2f82de360cb3600d0ee5.webp",
-    sideImage: "https://cdn.21st.dev/assets/mirror/59/5984d5ca60fd1aeee7e688ec33c2219a1c537fcde90d2accab813c13985f8632.webp",
-  },
-  {
-    id: "cardigan-olive",
-    name: "Knit cardigan · Olive",
-    kind: "knit",
-    color: "#758151",
-    tag: "$96",
-    description: "Chunky olive wool cardigan with wooden buttons and ribbed trims.",
-    details: ["Lambswool", "Wooden buttons", "V-neck"],
-    image: "https://cdn.21st.dev/assets/mirror/58/581b13c5ca241c653dc94d2c8048c92a60f022cfbaaf153261076d3a6655827e.webp",
-    backImage: "https://cdn.21st.dev/assets/mirror/d9/d9178d906d37268565cf10af3431aee543aacfc73610f7fa7b0fa4758c498cb3.webp",
-    sideImage: "https://cdn.21st.dev/assets/mirror/de/dee1c529600e0460413f1a9b07a29bedb7ea7dc96181fce5d9d6501231e6e45d.webp",
-  },
-  {
-    id: "hoodie-heather",
-    name: "Hoodie · Maestiq",
-    kind: "hoodie",
-    color: "#A0A5AB",
-    tag: "$88",
-    description: "Heather fleece hoodie with the Maestiq wordmark across the chest.",
-    details: ["400 gsm fleece", "Kangaroo pocket", "Chest print"],
-    image: "https://cdn.21st.dev/assets/mirror/51/51750ba098dd622df46695bca781b3f0ec336a36b93b070e638cc04455def6d6.webp",
-    backImage: "https://cdn.21st.dev/assets/mirror/e7/e75c4ac8fb7f14caae756338a31f81f1437bb312b78e0d7d906e9f956e7968fa.webp",
-    sideImage: "https://cdn.21st.dev/assets/mirror/a2/a2eb2463d52146c341ede6bb9f6067e917a23eb29b7b1d1d4c40ac084a01c7ce.webp",
-  },
-  {
-    id: "sweat-lilac",
-    name: "Crewneck sweatshirt · Lilac",
-    kind: "knit",
-    color: "#CCB2E0",
-    tag: "$78",
-    description: "Muted lilac fleece crewneck with a raised DHxWHY puff print.",
-    details: ["400 gsm fleece", "Ribbed trims", "Puff print"],
-    image: "https://cdn.21st.dev/assets/mirror/8e/8e38660e2add9637c27846d9b8d620f2abb228a5a153ccfd7b1c808b6845e1f8.webp",
-    backImage: "https://cdn.21st.dev/assets/mirror/b9/b9214a6e009ce4b3044595a51ea010c299135bab5b26775c43d7175c86e77898.webp",
-    sideImage: "https://cdn.21st.dev/assets/mirror/59/591872e42b483c43c1cd08a3ac4d7d40c0b5fa2bc585a36096faded2e696e84e.webp",
-  },
-  {
-    id: "polo-forest",
-    name: "Piqué polo · Forest",
-    kind: "tee",
-    color: "#185B37",
-    tag: "$62",
-    description: "Forest piqué polo with a bone CCgather embroidery on the chest.",
-    details: ["Piqué knit", "Two-button placket", "Embroidered"],
-    image: "https://cdn.21st.dev/assets/mirror/19/19fe43cb681195ae227e3164088d86a07a1b6e33cc54c6e35637374736a16894.webp",
-    backImage: "https://cdn.21st.dev/assets/mirror/e0/e095182b1a7f04e600c5662aa871b4c055c294b152586817d84e312c22f744cf.webp",
-        sideImage: "https://cdn.21st.dev/assets/mirror/00/005a8e10be234bc40917f3153208b8196ba1610c53c987e39942da1f4a7cd808.webp",
-  },
-  {
-    id: "henley-brick",
-    name: "Henley · Brick",
-    kind: "knit",
-    color: "#B05139",
-    tag: "$56",
-    description: "Dusty brick henley with a three-button placket, worn in from day one.",
-    details: ["Slub cotton", "Three buttons", "Long sleeve"],
-    image: "https://cdn.21st.dev/assets/mirror/84/84aa4b0e21ed11fcbc083647a607b94ee3a6c21cb66c114cfb1dad0792c15499.webp",
-    backImage: "https://cdn.21st.dev/assets/mirror/01/01c299df56a29afca8dad4a64858bd506667338bfbd0435118e6c3698c7881b3.webp",
-    sideImage: "https://cdn.21st.dev/assets/mirror/9c/9ca38eeb156aae7d199d3c1ffb7947e395f77d1f094eea006c1b5fbb22352b4e.webp",
-  },
-  {
-    id: "breton",
-    name: "Breton long sleeve",
-    kind: "knit",
-    color: "#E4DFD3",
-    tag: "$58",
-    description: "Classic ink-and-bone Breton stripe with a boat neck.",
-    details: ["220 gsm", "Boat neck", "Long sleeve"],
-    image: "https://cdn.21st.dev/assets/mirror/09/096002a95aba7de9c197de4cb5c78cbbe17c1677b19c547cc20c6dbef47a899c.webp",
-    backImage: "https://cdn.21st.dev/assets/mirror/74/74408a7dbb4f4fc6761ebb8d6ed93187248cddf75e1c2e70d38d04dfdd328776.webp",
-    sideImage: "https://cdn.21st.dev/assets/mirror/ed/eda3afca537071a80d7d82b3f0d1055b56f1f3263c20772224bae6660bf4072c.webp",
-  },
-  {
-    id: "oversized-ochre",
-    name: "Oversized tee · CCgather",
-    kind: "tee",
-    color: "#DE9C31",
-    tag: "$52",
-    description: "Boxy ochre tee with a small chest mark and a large CCgather back print.",
-    details: ["Oversized", "Dropped shoulder", "Back print"],
-    image: "https://cdn.21st.dev/assets/mirror/72/7208c811f54e123dd7b1a5c1c3926f43ca832f6c4c20c45de10671ffd544409d.webp",
-    backImage: "https://cdn.21st.dev/assets/mirror/d3/d356989b7bc741c5cfc934cac34983dfb24d5d6a6b6e7b8b7f6b27cd3eceae69.webp",
-    sideImage: "https://cdn.21st.dev/assets/mirror/bf/bf94beeafb21f9cb21aa45057a67dc8a2e23ba95c7ac0f79dd27ba3ce4a1230c.webp",
-  },
 ];
 
-export default function ClothingRailHeroDemo({ autoplay = true, items = RAIL_DEMO_ITEMS }: { autoplay?: boolean; items?: RailGarment[] }) {
+export const SHORTS: RailGarment[] = [
+  {
+    id: "result-shell-pants",
+    name: "Result Wide-Leg Track Pants",
+    color: "#121212",
+    rackLength: 1.18,
+    tag: formatPeso(catalogPrices.shellPants),
+    description: "Full-length black shell pants with a low-slung fit and wide legs that stack over sneakers. A drawstring adjusts the waist, and white piping frames the pockets.",
+    details: ["Wide straight leg", "Drawstring waist", "Shell tracksuit"],
+    image: "/result-shell-pants-front.png",
+    backImage: "/result-shell-pants-back.png",
+    sideImage: "/result-shell-pants-side.png",
+    modelImage: "/result-shell-lookbook.png",
+  },
+  {
+    id: "track-fleece-shorts",
+    name: "Track Star Fleece Sweatshorts",
+    tag: formatPeso(catalogPrices.fleeceShorts),
+    image: "/shorts/track-fleece-front.png",
+    backImage: "/shorts/track-fleece-back.png",
+    sideImage: "/shorts/track-fleece-side.png",
+    modelImage: "/shorts/track-fleece-model.png",
+    modelBackImage: "/shorts/track-fleece-model-back.png",
+    description: "Wide black fleece legs fall below the knee to distressed hems. A small white Track Star and RESULT wordmark sit on the left thigh, with a larger embroidered symbol on the right back pocket.",
+    details: ["Three-quarter length", "Elastic waistband", "Distressed hems"],
+  },
+  {
+    id: "stone-double-knee", name: "Stone Double-Knee Sweatshorts", tag: formatPeso(catalogPrices.doubleKnee),
+    image: "/shorts/stone-double-knee-front.png", backImage: "/shorts/stone-double-knee-back.png",
+    sideImage: "/shorts/stone-double-knee-side.png", modelImage: "/shorts/stone-double-knee-model.png",
+    description: "Washed charcoal fleece with frayed double knees and crystal-set side seams. Gray RESULT embroidery sits above the left knee, with a stitched badge on the right back pocket.",
+    details: ["Three-quarter length", "Elastic waist", "Distressed fleece"],
+  },
+  { id: "result-camo", name: "RESULT camo cargo shorts", tag: formatPeso(catalogPrices.camoCargo),
+    image: "/shorts/result-camo-front.png", backImage: "/shorts/result-camo-back.png", sideImage: "/shorts/result-camo-side.png",
+    description: "Woodland camo cargo shorts with a distressed yellow RESULT print across the front.", details: ["Wide leg", "Cargo pockets", "Buttoned back pockets"] },
+];
+
+export const STORE_ITEMS: (RailGarment & { category: string })[] = [
+  { id: "result-check-belt", name: "RESULT Check Belt", category: "Accessories", image: "/result-check-belt-front.png", modelImage: "/result-check-belt-model.png", tag: formatPeso(850), description: "Camel check, oxblood pinstripes and dark leather edging meet an oval brass buckle cast with the RESULT Track Star." },
+  ...["Black", "White"].map(color => ({
+    id: "result-skull-cap-" + color.toLowerCase(),
+    name: "RESULT Skull Cap \u00b7 " + color,
+    category: "Accessories",
+    image: "/skull-cap-" + color.toLowerCase() + "-front.png",
+    modelImage: "/skull-cap-" + color.toLowerCase() + "-model.jpg",
+    tag: formatPeso(450),
+    description: "A cuffless skull cap with the RESULT wordmark and Track Star printed along the hem.",
+  })),
+  ...RAIL_DEMO_ITEMS.map(item => ({ ...item, category: "Tops" })),
+  { ...hoodedPuffer("Red"), category: "Tops" },
+  {
+    ...RAIL_DEMO_ITEMS.find(item => item.id === "stack-check-white")!,
+    id: "stack-check-black",
+    category: "Tops",
+    name: "Stack Check Tee · Black",
+    color: "#101010",
+    image: "/plaid-black-front.png",
+    backImage: "/plaid-black-back.png",
+    sideImage: "/plaid-black-side.png",
+    modelImage: "/plaid-black-model.png",
+  },
+  {
+    ...RAIL_DEMO_ITEMS.find(item => item.id === "stop-copying-tee")!,
+    id: "stop-copying-tee-white",
+    category: "Tops",
+    name: "Stop Copying Me Tee · White",
+    color: "#fafafa",
+    description: "Black lettering and a small RESULT wordmark on a white oversized tee. Plain back.",
+    image: "/stop-copying-white-front.png",
+    backImage: "/stop-copying-white-back.png",
+    sideImage: "/stop-copying-white-side.png",
+    modelImage: "/stop-copying-white-model.png",
+  },
+  ...SHORTS.map(item => ({ ...item, category: "Shorts" })),
+];
+
+export default function ClothingRailHeroDemo({ children, autoplay = true, items = RAIL_DEMO_ITEMS, shorts = SHORTS }: { children?: React.ReactNode; autoplay?: boolean; items?: RailGarment[]; shorts?: RailGarment[] }) {
+  const showroom = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const racks = showroom.current?.querySelectorAll<HTMLElement>(".result-showroom")
+    if (!racks || !("IntersectionObserver" in window)) return
+    const observer = new IntersectionObserver(entries => {
+      for (const { target, isIntersecting } of entries) {
+        target.classList.toggle("rack-offscreen", !isIntersecting)
+      }
+    })
+    racks.forEach(rack => observer.observe(rack))
+    return () => {
+      observer.disconnect()
+      racks.forEach(rack => rack.classList.remove("rack-offscreen"))
+    }
+  }, [])
+  const [shirtHeight, setShirtHeight] = useState(300);
+  useLayoutEffect(() => {
+    const hero = showroom.current;
+    const header = document.querySelector<HTMLElement>(".store-header");
+    if (!hero || !header) return;
+    let observer: IntersectionObserver;
+    function measure() {
+      const height = header!.offsetHeight;
+      hero!.style.setProperty("--nav-height", height + "px");
+      const update = () => header!.classList.toggle("over-showroom", hero!.getBoundingClientRect().bottom > height);
+      update();
+      observer?.disconnect();
+      observer = new IntersectionObserver(update, { rootMargin: `-${height}px 0px 0px 0px` });
+      observer.observe(hero!);
+    }
+    measure();
+    const resize = new ResizeObserver(measure);
+    resize.observe(header);
+    return () => {
+      resize.disconnect();
+      observer.disconnect();
+      header.classList.remove("over-showroom");
+    };
+  }, []);
   return (
     <>
+      <div ref={showroom}>
       <div className="result-showroom flex min-h-[80svh] items-center">
       <ClothingRailHero
         id="collection"
         items={items}
+        onGarmentHeightChange={setShirtHeight}
         hanger="none"
         eyebrow="New season · Ten pieces on the rail"
         heading="A clothing rail you can handle, right on the page."
         caption="Brush along the rail, slide a hanger, lift a piece to see the back."
-        autoplay={autoplay}
+        autoplay={autoplay && items.length <= 8}
         action={
-          <a href="#shop" className="rounded-full bg-foreground px-5 py-2.5 text-sm font-medium text-background">
-            Shop the edit
+          <a href="#shop-shirts" className="rack-shop-button">
+            Shop tops <ArrowUpRight size={16} aria-hidden="true" />
           </a>
         }
       />
       </div>
+      {children}
+      <div className="result-showroom shorts-showroom">
+      <ClothingRailHero
+        id="shorts-rack"
+        items={shorts}
+        hanger="none"
+        heading="Bottoms"
+        caption="Pick a pair from the rail to see the details."
+        garmentHeight={Math.round(shirtHeight * 0.8)}
+        autoplay={autoplay && shorts.length <= 8}
+        action={<a href="#shop-shorts" className="rack-shop-button">Shop bottoms <ArrowUpRight size={16} aria-hidden="true" /></a>}
+      />
+      </div>
       <section aria-labelledby="collection-story" className="collection-story">
-        <div className="mx-auto grid max-w-6xl items-center gap-9 px-6 py-14 sm:px-10 md:grid-cols-2 md:gap-14 md:py-24">
-          <figure className="story-photo">
-            <img src={RAIL_DEMO_ITEMS[0].image} loading="lazy" alt="The collection’s cotton graphic tee" />
-            <figcaption className="flex justify-between gap-3 border-t border-current/25 pt-3 text-sm"><span>Cotton tee</span><span>Regular fit</span></figcaption>
-          </figure>
+        <video className="story-film" aria-hidden="true" src="/nyc-crosswalk.mp4" muted playsInline loop preload="metadata" autoPlay={!window.matchMedia("(prefers-reduced-motion: reduce)").matches} />
+        <div className="mx-auto grid max-w-6xl items-center gap-8 px-6 py-[5.5rem] sm:grid-cols-2 sm:px-10 md:py-[8.5rem]">
+          <div className="story-emblem justify-self-center"><ChromeLogo /></div>
           <div className="story-copy">
-            <h2 id="collection-story" className="max-w-[12ch] text-balance font-serif text-5xl leading-[0.98] tracking-tight sm:text-6xl">The everyday layers.</h2>
-            <p className="mt-6 max-w-md text-base leading-relaxed sm:text-lg">Start with a graphic tee. Pull on a heather hoodie for a cooler morning, or leave a sky-blue Oxford open over Breton stripes. The rail brings together loose silhouettes, soft knits, and the occasional hit of ochre.</p>
-            <a href="#shop" className="mt-7 inline-flex rounded-full bg-[#c41230] px-5 py-3 font-medium text-white hover:bg-[#980b21] motion-safe:transition-transform motion-safe:hover:-translate-y-0.5">Explore the collection</a>
+            <h2 id="collection-story" className="result-wordmark text-5xl sm:text-6xl">RESULT</h2>
+            <p className="mt-6 max-w-md text-base leading-relaxed sm:text-lg">We called it <span className="result-wordmark">RESULT</span> because the final look comes from you. A faded tee, wide-cut cargos, a flash of yellow across the camo. Every piece has a detail you can build a fit around. Wear it loose for a late skate or button it up for a night out. Same clothes, your signature.</p>
           </div>
         </div>
       </section>
+      </div>
+
     </>
   );
 }

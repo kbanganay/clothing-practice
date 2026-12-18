@@ -1,3 +1,7 @@
+import Price from "../price"
+import TeeColorTags from "../tee-color-tags"
+import ProductZoom from "../product-zoom"
+import ColorwayPhoto from "../colorway-photo"
 "use client";
 
 import * as React from "react";
@@ -6,12 +10,14 @@ import { createPortal } from "react-dom";
 export type GarmentKind = "tee" | "knit" | "hoodie" | "shirt" | "jacket" | "coat";
 
 export interface RailGarment {
+  alternateColor?: RailGarment;
   id: string;
   /** Accessible name, caption and detail title. */
   name: string;
   description?: string;
   /** Built-in illustration, used when no image is supplied. */
   kind?: GarmentKind;
+  rackLength?: number;
   /** Fabric colour of the illustration (any CSS colour). */
   color?: string;
   /** Trim colour for ribs, cords and buttons. */
@@ -22,8 +28,11 @@ export interface RailGarment {
   backImage?: string;
   /** Side-on photo shown while the piece rests on the rail; omit to show the front photo turned away. */
   sideImage?: string;
+  modelImage?: string;
+  modelBackImage?: string;
   /** Short hang-tag text such as a price or a size. */
   tag?: string;
+  originalTag?: string;
   /** Short facts listed in the detail view. */
   details?: string[];
 }
@@ -37,6 +46,8 @@ export interface ClothingRailHeroLabels {
 
 export interface ClothingRailHeroProps extends React.ComponentProps<"section"> {
   items: RailGarment[];
+  garmentHeight?: number;
+  onGarmentHeightChange?: (height: number) => void;
   eyebrow?: string;
   heading?: string;
   /** Shown under the rail while nothing is turned to the front. */
@@ -59,11 +70,9 @@ const ASPECT = VB_W / VB_H;
 const HOOK_TOP = 4;
 const RAIL_R = 4.6;
 const REST = -70;
-const PERSPECTIVE = 1100;
-const GAP = 0.035;
+const GAP = 0.024;
 const MAX_H = 4560;
-const MIN_WIDE_H = 200;
-const CAROUSEL_H = 340;
+const RACK_CAPACITY = 8;
 const DEFAULT_LABELS: ClothingRailHeroLabels = { front: "Front", back: "Back", close: "Close", show: "Show" };
 
 type Tone = { d: string; t: number };
@@ -524,6 +533,8 @@ function footprint(h: number, angle: number, sideW = 0.4) {
 
 export function ClothingRailHero({
   items,
+  garmentHeight,
+  onGarmentHeightChange,
   eyebrow,
   heading,
   caption,
@@ -559,6 +570,7 @@ export function ClothingRailHero({
   const pendingOpen = React.useRef(-1);
   const pointer = React.useRef({ id: -1, index: -1, x: 0, y: 0, t: 0, moved: false, kind: "", swipe: 0, lastX: 0, lastT: 0, v: 0 });
   const sideWidths = React.useMemo(() => items.map((item) => (item.image ? (item.sideImage ? 0.3 : 0.4) : SIDE[item.kind ?? "tee"].width)), [items]);
+  const [windowStart, setWindowStart] = React.useState(0);
   const live = React.useRef({ active: null as number | null, size, reduced, count, openIndex: null as number | null, carouselIndex: 0, sideWidths });
   live.current = { ...live.current, active, size, reduced, count, openIndex, sideWidths };
 
@@ -578,34 +590,47 @@ export function ClothingRailHero({
     const stage = stageRef.current;
     if (!stage) return;
     const measure = (width: number) => {
-      const sideW = live.current.sideWidths.reduce((sum, w) => sum + w, 0) / Math.max(1, live.current.sideWidths.length);
-      const restK = footprint(1, REST, sideW) + GAP;
-      const activeK = footprint(1, 0, sideW) + GAP;
-      const fit = (width - 24) / (count * restK + (activeK - restK));
-      const carousel = fit < MIN_WIDE_H;
-      const h = carousel ? Math.min(CAROUSEL_H, Math.max(220, width * 0.86)) : Math.min(MAX_H, fit);
+      // Size against a full rail so removing products leaves space instead of enlarging the photos.
+      const widths = [...live.current.sideWidths].sort((a,b) => b-a).slice(0, RACK_CAPACITY);
+      while (widths.length < RACK_CAPACITY) widths.push(0.3);
+      widths.sort((a,b) => b-a);
+      const rest = widths.slice(0, -1).reduce((sum, w) => sum + footprint(1, REST, w), 0);
+      const fit = Math.max(1, width - 24) / (rest + footprint(1, 0) + RACK_CAPACITY * GAP);
+      const carousel = count > RACK_CAPACITY;
+      const h = Math.min(garmentHeight ?? MAX_H, fit);
+      onGarmentHeightChange?.(Math.round(h));
       setSize((old) => (Math.abs(old.width - width) < 0.5 && old.carousel === carousel && Math.abs(old.h - h) < 0.5 ? old : { width, h: Math.round(h), carousel }));
     };
     measure(stage.clientWidth);
     const observer = new ResizeObserver((entries) => { const box = entries[0]; if (box) measure(box.contentRect.width); });
     observer.observe(stage);
     return () => observer.disconnect();
-  }, [count]);
+  }, [count, garmentHeight, onGarmentHeightChange]);
 
   const targets = React.useCallback((h: number, width: number, carousel: boolean, front: number | null) => {
     const feet = items.map((_, i) => footprint(h, i === front ? 0 : REST, sideWidths[i]) + h * GAP);
-    if (carousel) {
-      const centre = front ?? 0;
-      const xs = feet.map(() => 0);
-      xs[centre] = width / 2;
-      for (let i = centre + 1; i < feet.length; i++) xs[i] = (xs[i - 1] ?? 0) + ((feet[i - 1] ?? 0) + (feet[i] ?? 0)) / 2;
-      for (let i = centre - 1; i >= 0; i--) xs[i] = (xs[i + 1] ?? 0) - ((feet[i + 1] ?? 0) + (feet[i] ?? 0)) / 2;
-      return xs;
+    const start = carousel ? clamp(windowStart, 0, feet.length - RACK_CAPACITY) : 0;
+    const end = Math.min(start + RACK_CAPACITY, feet.length);
+    const groupWidth = feet.slice(start, end).reduce((sum, f) => sum + f, 0);
+    let cursor = (width - groupWidth) / 2;
+    const xs = new Array<number>(feet.length);
+    for (let i = start; i < end; i++) {
+      xs[i] = cursor + feet[i] / 2;
+      cursor += feet[i];
     }
-    const total = feet.reduce((sum, f) => sum + f, 0);
-    let cursor = (width - total) / 2;
-    return feet.map((f) => { const x = cursor + f / 2; cursor += f; return x; });
-  }, [items, sideWidths]);
+    // Park the rest beyond the clipped stage, independent of the centered group's margins.
+    cursor = width + 12;
+    for (let i = end; i < feet.length; i++) {
+      xs[i] = cursor + feet[i] / 2;
+      cursor += feet[i];
+    }
+    cursor = -12;
+    for (let i = start - 1; i >= 0; i--) {
+      xs[i] = cursor - feet[i] / 2;
+      cursor -= feet[i];
+    }
+    return xs;
+  }, [items, sideWidths, windowStart]);
 
   const paint = React.useCallback((i: number) => {
     const s = sim.current;
@@ -614,7 +639,8 @@ export function ClothingRailHero({
     const slot = slots.current[i];
     if (!slot) return;
     const angle = s.turn[i] ?? REST;
-    const swing = s.swing[i] ?? 0;
+    // Keep the hovered hanger level while turning. Dragging still swings the rail.
+    const swing = live.current.active === i && s.drag < 0 ? 0 : s.swing[i] ?? 0;
     slot.style.transform = `translate3d(${((s.x[i] ?? 0) - w / 2).toFixed(2)}px,0,0)`;
     const sw = swings.current[i];
     if (sw) sw.style.transform = `rotate(${swing.toFixed(3)}deg)`;
@@ -622,12 +648,12 @@ export function ClothingRailHero({
     const tu = turns.current[i];
     const sd = sides.current[i];
     if (tu) {
-      tu.style.transform = `perspective(${PERSPECTIVE}px) rotateY(${angle.toFixed(2)}deg)`;
+      tu.style.transform = `rotateY(${angle.toFixed(2)}deg)`;
       tu.style.opacity = sd ? clamp((e - 0.44) / 0.12, 0, 1).toFixed(3) : "1";
     }
     if (sd) {
       sd.style.opacity = clamp((0.56 - e) / 0.12, 0, 1).toFixed(3);
-      sd.style.transform = `perspective(${PERSPECTIVE}px) rotateY(${(Math.min(1, e * 2) * -84).toFixed(2)}deg)`;
+      sd.style.transform = `rotateY(${(Math.min(1, e * 2) * -84).toFixed(2)}deg)`;
     }
     const lag = clamp(-(s.vswing[i] ?? 0) * 0.018, -5, 5);
     const dr = drapes.current[i];
@@ -785,8 +811,10 @@ export function ClothingRailHero({
     return () => window.clearTimeout(timer);
   }, [playing, reduced, openIndex, count, interval, size.width, choose, active]);
 
-  const open = React.useCallback((index: number) => {
+  const [slideDirection, setSlideDirection] = React.useState(0);
+  const open = React.useCallback((index: number, direction = 0) => {
     stop();
+    setSlideDirection(direction);
     setActive(index);
     setOpenIndex(index);
     onOpenChange?.(index);
@@ -796,6 +824,9 @@ export function ClothingRailHero({
     setOpenIndex(null);
     onOpenChange?.(null);
   }, [onOpenChange]);
+
+  const detailSource = React.useCallback(() => openIndex === null ? null : turns.current[openIndex]?.getBoundingClientRect() ?? null, [openIndex]);
+  const liftDetail = React.useCallback((lift: boolean) => setLifted(lift ? openIndex : null), [openIndex]);
 
   function nearest(clientX: number, clientY: number) {
     const stage = stageRef.current;
@@ -851,7 +882,7 @@ export function ClothingRailHero({
       }
       return;
     }
-    if (event.pointerType !== "mouse" || live.current.size.carousel || live.current.openIndex !== null) return;
+    if (event.pointerType !== "mouse" || live.current.openIndex !== null) return;
     const hit = nearest(event.clientX, event.clientY);
     const current = live.current.active;
     if (current !== null && hit !== current) {
@@ -886,9 +917,16 @@ export function ClothingRailHero({
     if (p.moved && live.current.size.carousel) {
       const dx = event.clientX - p.x;
       const current = live.current.active ?? live.current.carouselIndex;
-      const step = Math.abs(dx) > 40 || Math.abs(p.v) > 0.45 ? (dx < 0 ? 1 : -1) : 0;
+      const step = !cancelled && (Math.abs(dx) > 40 || Math.abs(p.v) > 0.45) ? (dx < 0 ? 1 : -1) : 0;
       pointer.current.swipe = 0;
-      choose(clamp(current + step, 0, live.current.count - 1));
+      const nextStart = clamp(windowStart + step, 0, live.current.count - RACK_CAPACITY);
+      const next = clamp(current + nextStart - windowStart, nextStart, nextStart + RACK_CAPACITY - 1);
+      setWindowStart(nextStart);
+      choose(next);
+      if (nextStart === windowStart) {
+        s.tx = targets(live.current.size.h, live.current.size.width, true, next);
+        kick();
+      }
       for (let i = 0; i < live.current.count; i++) impulse(i, clamp(-p.v * 22, -30, 30));
       return;
     }
@@ -906,6 +944,7 @@ export function ClothingRailHero({
     stop();
     const from = active ?? focusIndex;
     const next = event.key === "Home" ? 0 : event.key === "End" ? count - 1 : clamp(from + (event.key === "ArrowRight" ? 1 : -1), 0, count - 1);
+    if (size.carousel) setWindowStart(clamp(windowStart, Math.max(0, next - RACK_CAPACITY + 1), Math.min(next, count - RACK_CAPACITY)));
     setFocusIndex(next);
     choose(next);
     slots.current[next]?.focus({ preventScroll: true });
@@ -916,7 +955,7 @@ export function ClothingRailHero({
   const boxW = h * ASPECT;
   const railY = Math.round(h * 0.07) + 10;
   const railR = Math.max(3, Math.round((RAIL_R / VB_H) * h * 10) / 10);
-  const bottom = count ? Math.max(...items.map((item) => (item.image ? VB_H : SIDE[item.kind ?? "tee"].hem + 8))) / VB_H : 1;
+  const bottom = count ? Math.max(...items.map((item) => item.image ? item.rackLength ?? 1 : (SIDE[item.kind ?? "tee"].hem + 8) / VB_H)) : 1;
 
   return (
     <section
@@ -940,8 +979,8 @@ export function ClothingRailHero({
         data-stage
         role="group"
         aria-label={heading ?? "Clothing rail"}
-        className="relative mt-5 w-full touch-pan-y select-none"
-        style={{ height: Math.round(railY + h * bottom + h * 0.05 + 12), overflowX: "clip" }}
+        className="relative isolate mt-5 w-full touch-pan-y select-none"
+        style={{ height: Math.round(railY + h * bottom + h * 0.05 + 12), overflow: "clip" }}
         onPointerMove={onPointerMove}
         onPointerDown={onPointerDown}
         onPointerUp={(event) => finishPointer(event, false)}
@@ -977,6 +1016,9 @@ export function ClothingRailHero({
               data-front={turned || undefined}
               tabIndex={i === (active ?? focusIndex) ? 0 : -1}
               aria-label={item.name}
+              data-rack-front={item.image}
+              data-rack-back={item.backImage}
+              data-rack-side={item.sideImage}
               aria-describedby={`${uid}-caption`}
               aria-pressed={turned}
               className="absolute left-0 cursor-pointer rounded-xl outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
@@ -984,17 +1026,17 @@ export function ClothingRailHero({
               onFocus={() => { setFocusIndex(i); if (pointer.current.id < 0) { stop(); choose(i); } }}
               onClick={(event) => { const pending = pendingOpen.current; pendingOpen.current = -1; if (event.detail === 0 || pending === i) open(i); }}
             >
-              <span ref={(node) => { swings.current[i] = node; }} className="absolute inset-0" style={{ transformOrigin: `50% ${(HOOK_TOP / VB_H) * 100}%` }}>
-                <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ filter: `blur(${Math.max(3, h * 0.022).toFixed(1)}px)` }}>
+              <span ref={(node) => { swings.current[i] = node; }} className="absolute inset-0" style={{ scale: item.rackLength ? `1 ${item.rackLength}` : undefined, transformOrigin: `50% ${(HOOK_TOP / VB_H) * 100}%` }}>
+                <span data-rack-shadow aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ filter: `blur(${Math.max(3, h * 0.022).toFixed(1)}px)` }}>
                   <span ref={(node) => { shadows.current[i] = node; }} className={`absolute block bg-black opacity-[0.16] dark:opacity-60 ${item.image ? photoBox : "inset-0"}`} style={{ WebkitMask: `${mask} top center / contain no-repeat`, mask: `${mask} top center / contain no-repeat` }} />
                 </span>
                 {(item.sideImage || !item.image) && (
-                  <span ref={(node) => { sides.current[i] = node; }} data-face="side" className="absolute inset-0" style={{ transform: `perspective(${PERSPECTIVE}px) rotateY(0deg)` }}>
+                  <span ref={(node) => { sides.current[i] = node; }} data-face="side" className="absolute inset-0" style={{ transform: `rotateY(0deg)` }}>
                     <SideHanger uid={uid} material={hanger} />
                     {item.sideImage ? <Photo src={item.sideImage} alt="" full={hanger === "none"} /> : <SideArt uid={uid} kind={kind} color={color} trim={trim} />}
                   </span>
                 )}
-                <span ref={(node) => { turns.current[i] = node; }} data-turn className="absolute inset-0 rounded-lg [transform-style:preserve-3d]" style={{ transform: `perspective(${PERSPECTIVE}px) rotateY(${REST}deg)`, opacity: item.image && !item.sideImage ? 1 : 0 }}>
+                <span ref={(node) => { turns.current[i] = node; }} data-turn className="absolute inset-0 rounded-lg [transform-style:preserve-3d]" style={{ transform: `rotateY(${REST}deg)`, opacity: item.image && !item.sideImage ? 1 : 0 }}>
                   {(["front", "back"] as const).map((side) => (
                     <span key={side} data-face={side} className="absolute inset-0 [backface-visibility:hidden]" style={{ transform: side === "back" ? "rotateY(180deg)" : undefined, ["--garment-color" as string]: color, ["--garment-under" as string]: mix(color, -0.42) }}>
                       <Hanger uid={uid} side={side} kind={item.image ? null : kind} material={hanger} />
@@ -1010,9 +1052,9 @@ export function ClothingRailHero({
                 {item.tag && (
                   <span ref={(node) => { tags.current[i] = node; }} aria-hidden="true" className="pointer-events-none absolute left-1/2 origin-top" style={{ top: (32 / VB_H) * h, transform: "rotate(-12deg)" }}>
                     <span className="block h-[14px] w-px translate-x-[3px] bg-foreground/35" />
-                    <span className="block -translate-x-1/2 translate-x-[3px] whitespace-nowrap rounded-[3px] border border-foreground/10 bg-card px-1.5 pb-1 pt-2 text-[9px] font-semibold leading-none tracking-wide text-card-foreground shadow-[0_2px_6px_color-mix(in_oklab,var(--color-foreground)_18%,transparent)]">
+                    <span className="block -translate-x-1/2 translate-x-[3px] whitespace-nowrap rounded-[3px] border border-[#b98d16] bg-[#ffdf00] px-1.5 pb-1 pt-2 text-[9px] font-bold leading-none tracking-wide text-[#941427] shadow-[0_2px_6px_color-mix(in_oklab,var(--color-foreground)_18%,transparent)]">
                       <span className="absolute left-1/2 top-[3px] size-[3px] -translate-x-1/2 rounded-full bg-foreground/30" />
-                      {item.tag}
+                      <Price current={item.tag} original={item.originalTag} />
                     </span>
                   </span>
                 )}
@@ -1025,7 +1067,7 @@ export function ClothingRailHero({
       {size.carousel && count > 1 && (
         <div className="relative z-10 mt-1 flex justify-center gap-1.5" role="group" aria-label={labels.show}>
           {items.map((item, i) => (
-            <button key={item.id} type="button" aria-label={`${labels.show} ${item.name}`} aria-current={carouselIndex === i} onClick={() => { stop(); choose(i); }} className={`h-1.5 rounded-full outline-none transition-[width,background-color] duration-300 focus-visible:ring-2 focus-visible:ring-ring ${carouselIndex === i ? "w-6 bg-foreground" : "w-1.5 bg-foreground/25 hover:bg-foreground/45"}`} />
+            <button key={item.id} type="button" aria-label={`${labels.show} ${item.name}`} aria-current={carouselIndex === i} onClick={() => { stop(); setWindowStart(clamp(i, 0, count - RACK_CAPACITY)); choose(i); }} className={`h-1.5 rounded-full outline-none transition-[width,background-color] duration-300 focus-visible:ring-2 focus-visible:ring-ring ${carouselIndex === i ? "w-6 bg-foreground" : "w-1.5 bg-foreground/25 hover:bg-foreground/45"}`} />
           ))}
         </div>
       )}
@@ -1049,6 +1091,7 @@ export function ClothingRailHero({
 
       {openIndex !== null && items[openIndex] && (
         <Detail
+          slideDirection={slideDirection}
           uid={uid}
           item={items[openIndex]}
           index={openIndex}
@@ -1056,8 +1099,13 @@ export function ClothingRailHero({
           hanger={hanger}
           labels={labels}
           reduced={reduced}
-          source={() => turns.current[openIndex]?.getBoundingClientRect() ?? null}
-          onLift={(lift) => setLifted(lift ? openIndex : null)}
+          source={detailSource}
+          onLift={liftDetail}
+          onStep={direction => {
+            const next = (openIndex + direction + count) % count;
+            setWindowStart(start => clamp(start, Math.max(0, next - RACK_CAPACITY + 1), Math.min(next, Math.max(0, count - RACK_CAPACITY))));
+            open(next, direction);
+          }}
           onClose={() => { const index = openIndex; returnFocus.current = index; close(); impulse(index, (index % 2 ? 1 : -1) * 44); }}
         />
       )}
@@ -1065,7 +1113,8 @@ export function ClothingRailHero({
   );
 }
 
-function Detail({ uid, item, index, total, hanger, labels, reduced, source, onLift, onClose }: {
+function Detail({ uid, item: original, index, total, hanger, labels, reduced, source, onLift, onClose, onStep, slideDirection }: {
+  slideDirection: number;
   uid: string;
   item: RailGarment;
   index: number;
@@ -1076,13 +1125,18 @@ function Detail({ uid, item, index, total, hanger, labels, reduced, source, onLi
   source: () => DOMRect | null;
   onLift: (lifted: boolean) => void;
   onClose: () => void;
+  onStep: (direction: number) => void;
 }) {
+  const [colorId, setColorId] = React.useState(original.id);
+  const item = original.alternateColor?.id === colorId ? original.alternateColor : original;
   const dialogRef = React.useRef(null as HTMLDivElement | null);
   const figureRef = React.useRef(null as HTMLDivElement | null);
   const spinRef = React.useRef(null as HTMLDivElement | null);
   const closeRef = React.useRef(null as HTMLButtonElement | null);
   const [side, setSide] = React.useState("front" as "front" | "back");
-  const [shown, setShown] = React.useState(false);
+  const [shown, setShown] = React.useState(slideDirection !== 0);
+  const slideOut = React.useRef<Animation | null>(null);
+  const [readyToStep, setReadyToStep] = React.useState(false);
   const angle = React.useRef({ value: 0, target: 0, velocity: 0, raf: 0, last: 0, dragging: false, startX: 0, startAngle: 0 });
   const closing = React.useRef(false);
   const kind = item.kind ?? "tee";
@@ -1119,11 +1173,23 @@ function Detail({ uid, item, index, total, hanger, labels, reduced, source, onLi
   React.useLayoutEffect(() => {
     const figure = figureRef.current;
     const from = source();
-    closeRef.current?.focus({ preventScroll: true });
+    let active = true;
+    setReadyToStep(false);
+    if (!slideDirection) closeRef.current?.focus({ preventScroll: true });
+    setColorId(original.id);
+    setSide("front");
+    Object.assign(angle.current, { value: 0, target: 0, velocity: 0, raf: 0, last: 0, dragging: false });
+    if (spinRef.current) spinRef.current.style.transform = "";
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     let animation = null as Animation | null;
-    if (figure && from && !reduced && from.width > 0) {
+    if (figure && slideDirection && !reduced) {
+      onLift(true);
+      animation = figure.animate([
+        { transform: `translateX(${slideDirection * 60}%)`, opacity: 0 },
+        { transform: "translateX(0)", opacity: 1 },
+      ], { duration: 420, easing: "cubic-bezier(.16,1,.3,1)" });
+    } else if (figure && from && !reduced && from.width > 0) {
       const to = figure.getBoundingClientRect();
       const scale = from.height / to.height;
       const dx = from.left + from.width / 2 - (to.left + to.width / 2);
@@ -1137,8 +1203,26 @@ function Detail({ uid, item, index, total, hanger, labels, reduced, source, onLi
       ], { duration: 680, easing: "cubic-bezier(.22,.85,.3,1)" });
     }
     const raf = requestAnimationFrame(() => setShown(true));
-    return () => { cancelAnimationFrame(raf); animation?.cancel(); document.body.style.overflow = overflow; cancelAnimationFrame(angle.current.raf); onLift(false); };
-  }, [source, reduced, onLift]);
+    const front = figure?.querySelector<HTMLImageElement>('[data-face="front"] img');
+    void Promise.allSettled([animation?.finished, front?.decode()]).then(() => {
+      if (active && !closing.current) setReadyToStep(true);
+    });
+    return () => { active = false; cancelAnimationFrame(raf); animation?.cancel(); slideOut.current?.cancel(); slideOut.current = null; document.body.style.overflow = overflow; cancelAnimationFrame(angle.current.raf); onLift(false); };
+  }, [source, reduced, onLift, slideDirection, original.id]);
+
+  function step(direction: number) {
+    if (!readyToStep || closing.current || slideOut.current) return;
+    setReadyToStep(false);
+    const figure = figureRef.current;
+    if (reduced || !figure) { onStep(direction); return; }
+    const style = getComputedStyle(figure);
+    const animation = figure.animate([
+      { transform: style.transform, opacity: style.opacity },
+      { transform: `translateX(${-direction * 60}%)`, opacity: 0 },
+    ], { duration: 280, easing: "cubic-bezier(.45,0,.85,.55)", fill: "forwards" });
+    slideOut.current = animation;
+    animation.onfinish = () => { if (!closing.current) onStep(direction); };
+  }
 
   const dismiss = React.useCallback(() => {
     if (closing.current) return;
@@ -1175,7 +1259,7 @@ function Detail({ uid, item, index, total, hanger, labels, reduced, source, onLi
     if (event.key === "Escape") { event.preventDefault(); dismiss(); return; }
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") { turnTo(side === "front" ? "back" : "front"); return; }
     if (event.key !== "Tab") return;
-    const controls = [...(dialogRef.current?.querySelectorAll("button") ?? [])].filter((node) => !node.disabled);
+    const controls = [...(dialogRef.current?.querySelectorAll<HTMLElement>("button:enabled, a[href]") ?? [])];
     const first = controls[0];
     const last = controls.at(-1);
     if (!first || !last) return;
@@ -1184,8 +1268,9 @@ function Detail({ uid, item, index, total, hanger, labels, reduced, source, onLi
   };
 
   const stage = (
-    <div ref={figureRef} className="relative mx-auto aspect-[200/310] w-full max-w-[min(53svh,36rem)] origin-top">
+    <div ref={figureRef} className="relative mx-auto w-full origin-top aspect-[1312/1199] max-w-[min(89svh,49rem)]">
       <div aria-hidden="true" className="absolute left-1/2 top-[-40vh] h-[40vh] w-[3px] -translate-x-1/2 rounded-full" style={{ background: "linear-gradient(to right, color-mix(in oklab, var(--color-muted-foreground) 50%, white), var(--color-muted-foreground), color-mix(in oklab, var(--color-muted-foreground) 50%, black))", top: `calc(-40vh + ${(HOOK_TOP / VB_H) * 100}%)` }} />
+      <ProductZoom key={original.id}>
       <div
         className="absolute inset-0 cursor-grab touch-pan-y active:cursor-grabbing"
         style={{ perspective: "1400px" }}
@@ -1194,17 +1279,21 @@ function Detail({ uid, item, index, total, hanger, labels, reduced, source, onLi
         onPointerUp={() => { const a = angle.current; if (!a.dragging) return; a.dragging = false; const facing = (((a.value % 360) + 360) % 360); turnTo(facing > 90 && facing < 270 ? "back" : "front"); }}
         onPointerCancel={() => { angle.current.dragging = false; turnTo(side); }}
       >
-        <div ref={spinRef} className="absolute inset-0 [transform-style:preserve-3d]">
+        <div ref={spinRef} data-rack-front={item.image} data-rack-back={item.backImage} className="absolute inset-0 [transform-style:preserve-3d]">
           {(["front", "back"] as const).map((face) => (
-            <div key={face} className="absolute inset-0 [backface-visibility:hidden]" style={{ transform: face === "back" ? "rotateY(180deg)" : undefined, ["--garment-color" as string]: color, ["--garment-under" as string]: mix(color, -0.42) }}>
+            <div key={face} data-face={face} className="absolute inset-0 [backface-visibility:hidden]" style={{ transform: face === "back" ? "rotateY(180deg)" : undefined, ["--garment-color" as string]: color, ["--garment-under" as string]: mix(color, -0.42) }}>
               <Hanger uid={uid} side={face} kind={item.image ? null : kind} material={hanger} />
-              {item.image
+              {original.alternateColor && item.image
+                ? <ColorwayPhoto src={(face === "back" ? item.backImage : undefined) ?? item.image}
+                    alt={face === "front" ? item.name : ""} className="pointer-events-none absolute inset-0 size-full select-none object-contain object-top" />
+                : item.image
                 ? <Photo src={(face === "back" ? item.backImage : undefined) ?? item.image} alt={face === "front" ? item.name : ""} full={hanger === "none"} />
                 : <Fabric uid={uid} kind={kind} side={face} color={color} trim={trim} />}
             </div>
           ))}
         </div>
       </div>
+      </ProductZoom>
     </div>
   );
 
@@ -1215,6 +1304,13 @@ function Detail({ uid, item, index, total, hanger, labels, reduced, source, onLi
         {labels.close}
         <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M3 3l10 10M13 3L3 13" /></svg>
       </button>
+      {total > 1 && ([-1, 1] as const).map(direction => <button
+        key={direction} type="button" aria-label={direction < 0 ? "Previous item" : "Next item"}
+        className={`fixed top-1/2 z-10 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-white/30 bg-black/75 text-white focus-visible:outline-2 focus-visible:outline-yellow-400 ${direction < 0 ? "left-1 sm:left-4" : "right-1 sm:right-4"}`}
+        disabled={!readyToStep || !shown}
+        onClick={() => step(direction)}>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={direction < 0 ? "m15 5-7 7 7 7" : "m9 5 7 7-7 7"} /></svg>
+      </button>)}
       <div className="relative mx-auto my-auto grid w-full max-w-6xl shrink-0 items-center gap-6 pt-10 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:gap-10">
         {stage}
         <div className={`flex flex-col gap-4 text-center transition-[opacity,transform] delay-150 duration-500 motion-reduce:transition-none md:text-left ${shown ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"}`}>
@@ -1226,14 +1322,17 @@ function Detail({ uid, item, index, total, hanger, labels, reduced, source, onLi
               {item.details.map((detail) => <li key={detail} className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">{detail}</li>)}
             </ul>
           )}
+          {original.alternateColor && <div className="self-center md:self-start"><TeeColorTags value={item.id} onChange={setColorId} /></div>}
           <div role="group" aria-label={`${labels.front} / ${labels.back}`} className="mt-2 inline-flex justify-center gap-6 md:justify-start">
             {(["front", "back"] as const).map((face) => (
-              <button key={face} type="button" aria-pressed={side === face} onClick={() => turnTo(face)} className={`relative pb-1.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${side === face ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+              <button key={face} type="button" aria-pressed={side === face} onClick={() => turnTo(face)} className={`garment-view-tab relative pb-1.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${side === face ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
                 {face === "front" ? labels.front : labels.back}
-                <span aria-hidden="true" className={`absolute inset-x-0 bottom-0 h-px origin-left bg-foreground transition-transform duration-300 motion-reduce:transition-none ${side === face ? "scale-x-100" : "scale-x-0"}`} />
+                <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-px origin-left bg-foreground transition-transform duration-300 motion-reduce:transition-none" />
               </button>
             ))}
           </div>
+
+          <a href={"#product/" + item.id} aria-label={"Shop " + item.name} className="rack-shop-button preview-collection w-fit self-center md:self-start">Shop <span aria-hidden="true">↗</span></a>
         </div>
       </div>
     </div>,

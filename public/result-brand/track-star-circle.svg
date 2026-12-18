@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 660">
+  <title>RESULT Track Star circle badge</title>
+  <g fill="#fff">
+    <circle id="rim" cx="330" cy="330" r="312" fill="none" stroke="#fff" stroke-width="16"/>
+
+      <g id="track-star" transform="translate(333 320) scale(.422 .595) translate(-847 -392)">
+    <path d="M402 323 Q565 218 922 162 Q1132 123 1325 150 Q941 158 573 365 Q686 250 402 323Z"/>
+    <path d="M241 668 Q431 382 886 239 Q1204 145 1432 196 Q1092 186 759 361 Q555 469 428 662Z"/>
+    <path fill-rule="evenodd" d="M488 682 Q679 384 1115 266 Q1317 212 1424 246 C1388 266 1363 297 1341 329 Q1259 454 1035 476 Q1176 590 1398 664 L1059 638 L927 517 Q880 469 773 480 Q697 545 629 670Z M810 447 Q923 352 1090 299 C1190 266 1283 278 1292 309 C1300 364 1098 457 810 447Z"/>
+    <path d="M1138 303 L1144 339 L1184 339 L1150 361 L1157 398 L1128 377 L1094 399 L1111 361 L1083 340 L1123 340Z"/>
+  </g>
+
+  </g>
+</svg>

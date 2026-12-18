@@ -1,23 +1,23 @@
+import { AnnouncementBanner } from "./components/store-banner"
+import song from "./assets/37a9a002-120f-4e23-b684-e89cf274b81a.m4v?url"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { Check, Eye, EyeOff, Mail, Moon, Sun, X } from "lucide-react"
+import { ArrowUp, LogOut, Check, Eye, EyeOff, Mail, Pause, Play, X } from "lucide-react"
 import Store from "@/components/store"
 import { emailRedirect, supabase } from "@/lib/supabase"
 
-const themeKey = "clothing-practice-theme"
-
-function initialDarkMode() {
-  try {
-    const saved = localStorage.getItem(themeKey)
-    if (saved === "dark" || saved === "light") return saved === "dark"
-  } catch {
-    // Use the device preference when storage is unavailable.
-  }
-  return window.matchMedia("(prefers-color-scheme: dark)").matches
-}
+import ChromeLogo from './components/chrome-logo'
 
 export default function App() {
-  const [dark, setDark] = useState(initialDarkMode)
+  const [atTop, setAtTop] = useState(() => window.scrollY <= 1)
+  useEffect(() => {
+    const update = () => setAtTop(window.scrollY <= 1)
+    window.addEventListener("scroll", update, { passive: true })
+    update()
+    return () => window.removeEventListener("scroll", update)
+  }, [])
   const loginDialog = useRef<HTMLDialogElement>(null)
+  const logoutDialog = useRef<HTMLDialogElement>(null)
+  const [mainLinks, setMainLinks] = useState<HTMLDivElement | null>(null)
   const [shopNavHost, setShopNavHost] = useState<HTMLDivElement | null>(null)
   const [account, setAccount] = useState<string | null>(null)
   const [userId, setUserId] = useState<string | null>(null)
@@ -41,6 +41,7 @@ export default function App() {
     if (!supabase) return
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") {
+        logoutDialog.current?.close()
         setShowRedirect(false)
         setError("")
         setNotice("")
@@ -118,48 +119,52 @@ export default function App() {
     }
   }
 
+  const [canScroll, setCanScroll] = useState(false)
+  const footer = useRef<HTMLElement>(null)
+  const player = useRef<HTMLAudioElement>(null)
+  const [playing, setPlaying] = useState(false)
+  const [musicError, setMusicError] = useState("")
+  const musicLabel = (playing ? "Pause" : "Play") + " 200 for Lunch by Gunna"
   useLayoutEffect(() => {
-    document.documentElement.classList.toggle("dark", dark)
-    document.documentElement.style.colorScheme = dark ? "dark" : "light"
-  }, [dark])
-
-  function toggleTheme() {
-    setDark(!dark)
-    try {
-      localStorage.setItem(themeKey, dark ? "light" : "dark")
-    } catch {
-      // The selection still applies for this visit.
+    const element = footer.current
+    if (!element) return
+    const measure = () => {
+      element.parentElement?.style.setProperty("--footer-height", element.offsetHeight + "px")
+      const root = document.documentElement
+      setCanScroll(root.scrollHeight > root.clientHeight)
     }
-  }
-
-  const ModeIcon = dark ? Sun : Moon
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    observer.observe(document.body)
+    window.addEventListener("resize", measure)
+    return () => { observer.disconnect(); window.removeEventListener("resize", measure) }
+  }, [])
   return (
     <div id="top" className="flex min-h-svh flex-col">
-      <header className="sticky top-0 z-40 border-b bg-background shadow-sm">
-        <nav aria-label="Main navigation" className="mx-auto flex max-w-screen-2xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 sm:px-8">
-          <a href="#top" className="inline-flex min-h-11 items-center rounded-sm bg-[#111111] px-3 py-2">
-            <img src="/result-wordmark.svg" alt="RESULT" width="164" height="28" className="h-auto w-32 sm:w-40" />
-          </a>
-          <div className="flex flex-wrap items-center gap-3 text-sm sm:gap-6">
-            <a href="#collection" className="py-2 hover:underline">Collection</a>
-            <button type="button" onClick={toggleTheme} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3 font-medium hover:bg-muted">
-              <ModeIcon aria-hidden="true" size={16} />
-              {dark ? "Light mode" : "Dark mode"}
-            </button>
-            <button type="button" disabled={busy || checking} aria-haspopup={account ? undefined : "dialog"}
+      <AnnouncementBanner />
+      <header data-at-top={atTop} className="store-header sticky top-0 z-40">
+        <nav aria-label="Main navigation" className="result-nav mx-auto max-w-screen-2xl px-3 sm:px-8">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm font-medium leading-tight">
+            <div ref={setMainLinks} className="contents" />
+          </div>
+          <div className="nav-logo-slot"><ChromeLogo /></div>
+          <div className="result-controls flex items-center justify-end text-sm">
+            <div ref={setShopNavHost} className="contents" />
+            <button type="button" disabled={busy || checking} aria-haspopup="dialog"
               onClick={() => {
-                if (account) { void submitAccount("logout"); return }
+                if (account) { setError(""); logoutDialog.current?.showModal(); return }
                 setError("")
                 setNotice("")
                 setRegister(false)
                 loginDialog.current?.showModal()
               }}
-              className="min-h-11 cursor-pointer rounded-full bg-primary px-4 font-medium text-primary-foreground">
-              {account ? "Log out" : "Log in"}
+              title={account ? "Log out" : undefined}
+              className={account ? "account-icon account-exit" : "inline-flex min-h-11 min-w-8 items-center justify-center cursor-pointer px-1 sm:px-4 font-medium link-hover"}>
+              {account ? <><LogOut size={19} strokeWidth={1.8} aria-hidden="true" /><span className="sr-only">Log out</span></> : "Log in"}
             </button>
           </div>
         </nav>
-        <div ref={setShopNavHost} />
       </header>
       {confirmed && (
         <dialog ref={confirmationDialog} aria-labelledby="confirmed-title" aria-describedby="confirmed-message"
@@ -169,9 +174,9 @@ export default function App() {
             <Check size={28} aria-hidden="true" />
           </div>
           <h2 id="confirmed-title" className="mt-5 text-3xl font-semibold tracking-tight">Email confirmed</h2>
-          <p id="confirmed-message" className="mt-2 text-muted-foreground">You’re signed in to RESULT.</p>
+          <p id="confirmed-message" className="mt-2 text-muted-foreground">You’re signed in to <span className="result-wordmark">RESULT</span>.</p>
           <form method="dialog" className="mt-6">
-            <button className="min-h-12 w-full cursor-pointer rounded-full bg-primary font-semibold text-primary-foreground">Done</button>
+            <button className="min-h-12 w-full cursor-pointer rounded-full bg-neutral-800 font-semibold text-primary-foreground">Done</button>
           </form>
         </dialog>
       )}
@@ -183,19 +188,27 @@ export default function App() {
           <button type="button" aria-label="Dismiss confirmation message" onClick={() => setShowRedirect(false)} className="p-2"><X size={18} /></button>
         </div>
       )}
-      {account && error && <p role="alert" className="px-4 py-2 text-right">{error}</p>}
+      <dialog ref={logoutDialog} aria-labelledby="logout-title" aria-describedby="logout-copy"
+        onCancel={event => { if (busy) event.preventDefault() }}
+        className="logout-sheet fixed inset-0 m-auto w-[min(23rem,92vw)] rounded-2xl border border-white/10 px-5 pb-5 pt-7 text-center text-white shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm">
+        <div className="result-wordmark text-lg leading-none text-[#ffdf00]">RESULT</div>
+        <h2 id="logout-title" className="mt-4 text-2xl font-semibold tracking-tight">Log out?</h2>
+        <p id="logout-copy" className="mt-1 text-sm text-neutral-400">You'll return to the home page.</p>
+        {error && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
+        <div className="mt-6 grid grid-cols-2 gap-2.5 text-sm font-semibold">
+          <button type="button" disabled={busy} onClick={() => logoutDialog.current?.close()}>Stay signed in</button>
+          <button type="button" disabled={busy} onClick={() => void submitAccount("logout")} data-action="danger">
+            <LogOut size={16} aria-hidden="true" />{busy ? "Logging out?" : "Log out"}
+          </button>
+        </div>
+      </dialog>
       <dialog ref={loginDialog} aria-labelledby="login-title"
         onCancel={event => { if (busy) event.preventDefault() }}
         onClose={() => { loginDialog.current?.querySelector("form")?.reset(); setVisible(false); setPendingEmail("") }}
         className="fixed inset-0 m-auto max-h-[90svh] w-[min(46rem,92vw)] overflow-y-auto rounded-2xl border bg-card p-0 text-card-foreground shadow-2xl backdrop:bg-black/55 backdrop:backdrop-blur-sm">
         <div className="relative grid sm:grid-cols-[0.85fr_1.15fr]">
           <div className="flex min-h-36 items-center justify-center bg-[#e5e5e5] p-5 text-[#171717] dark:bg-[#151515] dark:text-[#ffffff] sm:min-h-96">
-            <div className="bg-[#111111] p-1 text-white">
-              <div className="flex flex-col items-center gap-2 border border-dashed border-current/60 px-7 py-3 sm:px-9 sm:py-5">
-                <img src="/result-mark.png" alt="" width="88" height="88" className="size-16 brightness-0 invert sm:size-24" />
-                <span className="result-wordmark text-2xl">RESULT</span>
-              </div>
-            </div>
+            <div className="auth-emblem"><ChromeLogo /></div>
           </div>
           <button type="button" disabled={busy} aria-label="Close sign-in popup" onClick={() => loginDialog.current?.close()}
             className="absolute right-2 top-2 grid size-11 cursor-pointer place-items-center rounded-full bg-card text-card-foreground hover:bg-muted">
@@ -227,10 +240,10 @@ export default function App() {
                 {register && <p id="password-hint" className="font-normal text-muted-foreground">Use at least 8 characters.</p>}
               </div>
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-              {pendingEmail && <button type="button" disabled={busy} onClick={() => void submitAccount("resend")} className="justify-self-start text-sm underline underline-offset-4">Resend confirmation email</button>}
+              {pendingEmail && <button type="button" disabled={busy} onClick={() => void submitAccount("resend")} className="home-collection-link justify-self-start text-sm underline underline-offset-4">Resend confirmation email</button>}
               {notice && <p role="status" className="text-sm">{notice}</p>}
               {!supabase && <p role="status" className="text-sm text-muted-foreground">Sign-in will be available once the Supabase project is connected.</p>}
-              <button type="submit" disabled={busy || !supabase} className="min-h-12 cursor-pointer rounded-full bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60">{busy ? "Please wait…" : register ? "Create account" : "Sign in"}</button>
+              <button type="submit" disabled={busy || !supabase} className="min-h-12 cursor-pointer rounded-full bg-neutral-800 px-5 font-semibold text-primary-foreground hover:bg-neutral-700 disabled:opacity-60">{busy ? "Please wait…" : register ? "Create account" : "Sign in"}</button>
             </form>
             <button type="button" disabled={busy} onClick={() => { setRegister(!register); setVisible(false); setError(""); setNotice(""); setPendingEmail("") }}
               className="mt-4 self-center rounded px-2 py-1 text-sm underline underline-offset-4">
@@ -239,23 +252,36 @@ export default function App() {
           </div>
         </div>
       </dialog>
-      <Store key={userId ?? "visitor"} userId={userId} navHost={shopNavHost} signIn={() => {
+      <Store email={account} key={userId ?? "visitor"} userId={userId} navHost={shopNavHost} mainLinks={mainLinks} signIn={() => {
         setError("")
         setNotice("")
         setRegister(false)
         loginDialog.current?.showModal()
       }} />
-      <footer className="border-t border-[#c41230] bg-[#111111] text-[#ffffff] dark:bg-[#090909]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-10 gap-y-5 px-6 py-9 sm:px-10">
-          <a href="#top" className="inline-flex items-center gap-1">
-            <img src="/result-mark.png" alt="" width="36" height="36" className="brightness-0 invert" />
-            <span className="result-wordmark text-2xl">RESULT</span>
+      <footer ref={footer} className="result-footer relative bg-transparent uppercase">
+        <div className="mx-auto grid max-w-6xl items-center gap-y-2 py-9 md:grid-cols-[1fr_auto_1fr]">
+          <a href="#top" aria-label="RESULT home" className="result-wordmark footer-wordmark">RESULT
           </a>
+          <small className="justify-self-center text-center max-md:row-start-1">© {new Date().getFullYear()} <span className="result-wordmark">RESULT</span>. All rights reserved.</small>
+          <button type="button" className="music-toggle" aria-label={musicLabel} title={musicLabel} onClick={() => {
+            const audio = player.current
+            if (!audio) return
+            setMusicError("")
+            if (!audio.paused) audio.pause()
+            else {
+              if (audio.error) audio.load()
+              void audio.play().catch((error: unknown) => {
+                if (error instanceof DOMException && error.name === "AbortError") return
+                setMusicError("Music could not play. Press play to retry.")
+              })
+            }
+          }}>{playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}</button>
+          {musicError && <span role="status" className="music-status">{musicError}</span>}
           <nav aria-label="Footer navigation" className="flex gap-6 text-sm">
-            <a href="#shop" className="py-2 hover:underline">Shop</a>
-            <a href="#top" className="py-2 hover:underline">Home</a>
+            {canScroll && <button type="button" className="back-to-top" aria-label="Back to top" title="Back to top" onClick={() => window.scrollTo({top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"})}><ArrowUp size={21} aria-hidden="true" /></button>}
           </nav>
         </div>
+        <audio ref={player} src={song} preload="none" onPlay={() => {setMusicError(""); setPlaying(true)}} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
       </footer>
     </div>
   )

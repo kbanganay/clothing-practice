@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 620"><title>RESULT Check Belt with polished Track Star buckle</title>
+<defs>
+<pattern id="tartan" width="118" height="108" patternUnits="userSpaceOnUse" patternTransform="rotate(-7)"><rect width="118" height="108" fill="#b89a73"/><g fill="#282320" opacity=".83"><path d="M12 0h6v108h-6zm12 0h6v108h-6zm12 0h6v108h-6z"/><path d="M0 25h118v6H0zm0 11h118v6H0zm0 11h118v6H0z"/></g><path d="M21 0v108M33 0v108M0 34h118M0 45h118" stroke="#eae3d3" stroke-width="3"/><path d="M83 0v108M0 85h118" stroke="#922f34" stroke-width="3"/></pattern>
+<linearGradient id="brass" x2=".32" y2="1"><stop stop-color="#685033"/><stop offset=".17" stop-color="#eed7a0"/><stop offset=".32" stop-color="#a27a42"/><stop offset=".48" stop-color="#fff0c4"/><stop offset=".58" stop-color="#a58859"/><stop offset=".84" stop-color="#614321"/><stop offset="1" stop-color="#e3c796"/></linearGradient>
+<linearGradient id="inside" x2=".1" y2="1"><stop stop-color="#6a503b"/><stop offset=".62" stop-color="#3c2c22"/><stop offset="1" stop-color="#231b18"/></linearGradient>
+<linearGradient id="light"><stop stop-color="#170c06" stop-opacity=".6"/><stop offset=".35" stop-color="#fff" stop-opacity=".09"/><stop offset=".72" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#180e07" stop-opacity=".44"/></linearGradient>
+<pattern id="weave" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 0h4M0 2h4" stroke="#fff" stroke-opacity=".12"/><path d="M1 0v4" stroke="#000" stroke-opacity=".18"/></pattern>
+<path id="face" d="M67 283C116 360 391 360 665 286Q740 264 787 227L792 323Q747 365 677 385C408 467 121 461 65 381Z"/></defs>
+<g transform="rotate(-5 450 310)">
+<path d="M65 382L61 282C61 207 251 160 478 162C674 165 793 192 788 240L790 326C758 279 645 253 475 252C274 250 121 296 65 382Z" fill="url(#inside)" stroke="#33231a" stroke-width="4"/>
+<path d="M65 280C67 213 243 164 477 166Q708 164 775 214" fill="none" stroke="#b09875" stroke-dasharray="3 4"/>
+<use href="#face" fill="url(#tartan)" stroke="#473126" stroke-width="6"/><use href="#face" fill="url(#weave)"/><use href="#face" fill="url(#light)"/>
+<path d="M73 298C151 373 406 363 667 293Q746 271 780 243M73 375C138 446 406 450 675 377Q748 355 784 319" stroke="#f1d8ae" stroke-width="1.5" stroke-dasharray="4 3" fill="none"/>
+<path d="M581 311l25-6 5 100-25 6z" fill="#654634" stroke="#36271f" stroke-width="3"/>
+<g transform="translate(370 311) rotate(-3 100 58)"><ellipse cx="100" cy="59" rx="113" ry="56" fill="#443726" stroke="#3c2c1a" stroke-width="10"/><ellipse cx="100" cy="56" rx="112" ry="54" fill="none" stroke="url(#brass)" stroke-width="12"/><ellipse cx="100" cy="56" rx="105" ry="47" fill="none" stroke="#e2cb9b" stroke-width="1.5"/><g transform="translate(-35 2) scale(.16 .14)" fill="url(#brass)" stroke="#f4e3b8" stroke-width="3">
+    <path d="M402 323 Q565 218 922 162 Q1132 123 1325 150 Q941 158 573 365 Q686 250 402 323Z"/>
+    <path d="M253 642 Q431 382 886 239 Q1204 145 1432 196 Q1092 186 759 361 Q555 469 441 642Z"/>
+    <path fill-rule="evenodd" d="M507 641 Q679 384 1115 266 Q1317 212 1424 246 C1388 266 1363 297 1341 329 Q1259 454 1035 476 Q1159 579 1304 638 L1059 638 L927 517 Q880 469 773 480 Q697 545 646 641Z M810 447 Q923 352 1090 299 C1190 266 1283 278 1292 309 C1300 364 1098 457 810 447Z"/>
+    <path d="M1138 303 L1144 339 L1184 339 L1150 361 L1157 398 L1128 377 L1094 399 L1111 361 L1083 340 L1123 340Z"/>
+  </g></g>
+</g></svg>
